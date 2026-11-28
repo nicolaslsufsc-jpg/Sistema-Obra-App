@@ -44,7 +44,7 @@ suite('nome de recinto contra PostgREST real', () => {
     await sql.query(
       `insert into public.elementos (id, obra_id, pavimento_id, tipo, nome, secao, usuario_id, dispositivo_id, criado_em_dispositivo)
        select x.id::uuid, $1, p.id, x.tipo, x.nome, null, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000000000', now()
-       from public.pavimentos p, (values ($2, 'A', 'Recinto sem nome 1'), ($3, 'P', 'P1')) as x (id, tipo, nome)
+       from public.pavimentos p, (values ($2, 'A', 'RC-01'), ($3, 'P', 'P1')) as x (id, tipo, nome)
        where p.obra_id = $1 and p.nome = 'Térreo'
        on conflict do nothing`,
       [OBRA1, RECINTO, PILAR],

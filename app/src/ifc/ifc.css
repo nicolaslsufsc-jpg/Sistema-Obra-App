@@ -617,7 +617,9 @@
   }
 
   .ifc .ifc-botao-forte:hover:not(:disabled) {
-    background: var(--ifc-primaria-forte);
+    background: var(--viga-azul);
+    border-color: var(--viga-azul);
+    color: var(--viga-creme);
   }
 
   .ifc .ifc-icone:hover:not(:disabled) {
@@ -641,14 +643,18 @@
   cursor: default;
 }
 
+/* botão principal no estilo VIGA (docs/modulos/6_frontend.md): amarelo com texto azul nos dois temas.
+   Até 28/11/2026 era azul com texto branco, e no tema escuro o azul virava bege: "Importar IFC" dava 1,4:1. */
 .ifc .ifc-botao-forte {
-  background: var(--ifc-primaria);
-  border-color: var(--ifc-primaria);
-  color: var(--texto-ffffff);
+  background: var(--viga-amarelo);
+  border-color: var(--viga-amarelo);
+  color: var(--viga-azul);
 }
 
 .ifc .ifc-botao-forte:active:not(:disabled) {
-  background: var(--ifc-primaria-forte);
+  background: var(--viga-azul);
+  border-color: var(--viga-azul);
+  color: var(--viga-creme);
 }
 
 .ifc .ifc-botao-largo {

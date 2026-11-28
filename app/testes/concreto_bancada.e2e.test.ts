@@ -1793,7 +1793,7 @@ suite('Concreto na bancada (Chrome)', () => {
       const aba = texto(a, 'xl/worksheets/sheet2.xml')!
       expect(aba).toContain(`80${largura}`)
       expect(aba).toContain('Trecho 1 · planilha')
-      expect(aba).toContain('INFORMAÇÕES A MAIS (SISTEMA OBRA)')
+      expect(aba).toContain('INFORMAÇÕES A MAIS (VIGA)')
       // a concretagem de exemplo da apresentação não entra
       expect(aba).not.toContain('EXEMPLO-0001')
       expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)

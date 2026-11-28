@@ -363,7 +363,7 @@ export function pdfDeJpeg(jpeg: Uint8Array, larguraPx: number, alturaPx: number,
   por(jpeg)
   por('\nendstream\nendobj\n')
   objeto(5, `<< /Length ${desenho.length} >>\nstream\n${desenho}\nendstream`)
-  objeto(6, `<< /Title <${hex}> /Producer (Sistema Obra) >>`)
+  objeto(6, `<< /Title <${hex}> /Producer (VIGA) >>`)
   const indice = tamanho
   por(`xref\n0 7\n0000000000 65535 f \n` + [1, 2, 3, 4, 5, 6].map((k) => `${String(posicoes[k]).padStart(10, '0')} 00000 n \n`).join(''))
   por(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${indice}\n%%EOF\n`)

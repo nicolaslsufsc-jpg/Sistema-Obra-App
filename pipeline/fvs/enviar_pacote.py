@@ -25,6 +25,7 @@ import argparse
 import json
 import pathlib
 import sys
+import urllib.parse
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -38,6 +39,20 @@ TIPOS = ("A", "E")
 
 class ErroEnvio(Exception):
     pass
+
+
+def host(url: str) -> str:
+    """O host da URL em minúsculas, sem ponto no fim; sem esquema ("zktsuw...supabase.co") também vale."""
+    url = url.strip()
+    if "//" not in url:
+        url = "//" + url
+    return (urllib.parse.urlsplit(url).hostname or "").rstrip(".").lower()
+
+
+def e_servidor_da_obra(url: str) -> bool:
+    """A trava do servidor da obra compara o host, não o texto da URL (28/11/2026, achado do revisor de segurança:
+    com maiúscula, http:// ou caminho a mais, a comparação do texto não pegava)."""
+    return host(url) == host(P.URL_PADRAO)
 
 
 def ler_pasta(pasta: pathlib.Path) -> tuple[dict, list[dict]]:
@@ -160,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--aceita-ambientes", action="store_true")
     ap.add_argument("--email")
     args = ap.parse_args(argv)
-    if args.url.rstrip("/") == P.URL_PADRAO.rstrip("/"):
+    if e_servidor_da_obra(args.url) or not host(args.url):
         print("PROBLEMA: o servidor da obra fica de fora deste envio (só o de testes, até o Nicolas aprovar)")
         return 1
     try:

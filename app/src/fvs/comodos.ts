@@ -10,9 +10,17 @@ export function lembrarComodo(elementoId: string, comodo: string | undefined): v
   else comodos.delete(elementoId)
 }
 
-/** Nome do cômodo pelo pacote guardado no aparelho (undefined se não tem ou o pacote não passou por aqui). */
+/** Nome dado no app aos recintos (fvs_nomes_recinto, 28/11/2026): vence o cômodo do pacote nas listas. */
+let nomesDados: ReadonlyMap<string, string> = new Map()
+
+/** Troca os nomes dados no app aos recintos (a cada leitura dos dados da FVS, dados.ts). */
+export function lembrarNomesDados(m: ReadonlyMap<string, string>): void {
+  nomesDados = m
+}
+
+/** Nome do cômodo: o dado no app ao recinto ou o do pacote guardado no aparelho (undefined se não tem ou o pacote não passou por aqui). */
 export function comodoGuardado(elementoId: string): string | undefined {
-  return comodos.get(elementoId)
+  return nomesDados.get(elementoId) ?? comodos.get(elementoId)
 }
 
 /** "303-05 · Suíte 01" (ou só "303-05" sem nome de cômodo). É como o ambiente aparece nas listas. */

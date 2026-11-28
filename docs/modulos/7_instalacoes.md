@@ -254,6 +254,27 @@ Os números da obra de verdade ficam fora do repositório (pasta da obra no PC).
 - **Roteiro dos números:** de longe, cada toque num número aproxima no máximo dois zooms; em três ou quatro
   toques os pontos aparecem. Nenhum número ficou preso.
 
+## Gerar e enviar separados; recintos RC-nn (28/11/2026, frente 20, pedido do Professor)
+
+- **O que aconteceu:** a 1ª publicação das casas e recintos no servidor de testes parou com HTTP 400 (o banco
+  não aceita espaço no nome do elemento: "Escada 2"). Nada subiu; o vigia foi religado pelo Professor.
+- **Recinto:** o elemento é `RC-01`, `RC-02`... e o nome que o programa achou vai no cômodo. Regras em
+  [7_instalacoes_sem_ambiente.md](7_instalacoes_sem_ambiente.md). O código não muda entre gerações: o recinto (e a casa)
+  que a planta de ambientes do pavimento já tem volta no `ambientes_novos.json` com o mesmo código; o novo pega o
+  próximo número livre. Para isso, gere as instalações com a planta de ambientes mais recente do pavimento no
+  `"pacote"`. O nome que a pessoa der ao recinto no app fica ligado ao id do `RC-nn` (combinado com o FVS-3).
+- **Nome conferido no PC:** `pacote.montar` recusa nome de elemento com espaço, com a regra do check do banco.
+  `py pipeline/fvs/nomes_no_banco.py PASTA` lê a regra da migração do núcleo e roda no Postgres portátil dos testes do
+  banco (sem ele, em Python). Teste com a cadeia da obra EXE: `test_fvs_nomes_no_banco`.
+- **Enviar sem gerar de novo:** `py pipeline/fvs/enviar_pacote.py PASTA [PASTA ...] --url <testes> --chave <publishable>
+  --aceita-ambientes [--so-ver]`.
+  - O que faz: confere os hashes com o `relatorio.json`, troca os ids locais pelos do servidor (o `pacote.bin` não
+    muda) e não envia a planta igual à vigente (compara por hash, sem baixar nada).
+  - Ordem: a planta de ambientes antes das instalações do mesmo pavimento.
+  - Só para o servidor de testes; o da obra fica de fora até o Nicolas aprovar.
+  - Teste: `test_fvs_enviar_pacote`.
+  - Assim a geração e o teste rodam com o vigia ligado, e a janela com o vigia desligado é só para o envio.
+
 ## Vigia sempre religado (24/11/2026, achado do revisor)
 
 - **O defeito:** se a publicação parasse no meio (erro, Ctrl+C, janela fechada), a tarefa agendada que usa o mesmo login (o vigia) ficava desligada. Quem religava era só a última linha do .bat.

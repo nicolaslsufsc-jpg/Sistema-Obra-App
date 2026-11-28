@@ -134,7 +134,7 @@ suite('telas no navegador', () => {
 
   it('entra com código, vê só a própria obra e baixa o cadastro', async () => {
     await pagina.goto(urlApp)
-    await pagina.getByRole('heading', { name: 'Sistema Obra' }).waitFor()
+    await pagina.getByRole('heading', { name: 'VIGA' }).waitFor()
     await capturar('1-entrar')
     await entrar(USUARIOS.campo.email)
 

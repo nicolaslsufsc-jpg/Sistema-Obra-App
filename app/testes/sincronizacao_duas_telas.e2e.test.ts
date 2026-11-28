@@ -242,7 +242,7 @@ suite('sincronização entre dois aparelhos (telas)', () => {
       [B, USUARIOS.gestor.email],
     ] as const) {
       await ap.p.goto(urlApp)
-      await ap.p.getByRole('heading', { name: 'Sistema Obra' }).waitFor()
+      await ap.p.getByRole('heading', { name: 'VIGA' }).waitFor()
       await entrar(ap.p, email)
       await ap.p.getByText(/Sincronizado hoje/).waitFor({ timeout: 20_000 })
       // service worker pronto: sem internet a página recarrega do cache do app

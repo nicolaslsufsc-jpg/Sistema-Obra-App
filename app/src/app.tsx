@@ -10,6 +10,7 @@ import { AbrirPacote } from './telas/AbrirPacote'
 import { Codigo } from './telas/Codigo'
 import { Obras } from './telas/Obras'
 import { Menu } from './telas/Menu'
+import { TituloViga } from './telas/marca'
 import { Pessoas } from './telas/Pessoas'
 import { ehModoLocal } from './nucleo/local'
 import { ligarSalvamentoAutomatico } from './nucleo/pasta_salvamento'
@@ -168,7 +169,7 @@ function Preparando({
   const codigo = pacote.indice.obra.toUpperCase()
   return (
     <main class="tela tela-estreita">
-      <h1>Sistema Obra</h1>
+      <TituloViga />
       {erro ? (
         <>
           <p class="erro" role="alert">

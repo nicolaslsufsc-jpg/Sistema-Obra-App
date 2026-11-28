@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { dataLocal, GRAVIDADE, piorSituacao, type SituacaoCP } from '../cps'
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, VNode } from 'preact'
 import {
   cancelar,
   carregar,
@@ -35,6 +35,23 @@ import { ehLajeDeTrecho, lajeDoTrecho, nomeDaLaje } from '../lajes'
 import { recortar } from '../recorte'
 import { guardarAcao, planoDoDesfazer, TEXTO_DO_DESFAZER, tirarUltima, type AcaoDoMapa, type PassoDoDesfazer } from '../desfazer'
 import { unirAreas } from '../uniao'
+import {
+  alcaPerto,
+  alcas,
+  arrastarAlcaDeTamanho,
+  contornoDaFigura,
+  figuraDaCaixa,
+  figuraNoPonto,
+  girarPara,
+  grausDaFigura,
+  moverPara,
+  NOME_DA_FIGURA,
+  TIPOS_DE_FIGURA,
+  trocarTipo,
+  type Alca,
+  type Figura,
+  type TipoFigura,
+} from '../figuras'
 import { mudancaDaLajeDoDesenho, mudancasDoDesenhoPorPlanta, pecaNoPonto, prepararPecas } from '../pecas'
 import { ehFundacao, ORDEM_DO_TIPO } from '../tipos_peca'
 import { carregarPlantas, idDaRef, revisaoDaRef, type PlantaPavimento } from '../planta'
@@ -62,6 +79,44 @@ const ll = ([x, y]: Ponto): L.LatLngTuple => [-y, x]
 
 /** Cor de cada concretagem no mapa (pela posição na lista do pavimento: a mais recente é a primeira). */
 const corDaConcretagem = (i: number) => corDoCaminhao(i + 1)
+
+// figuras prontas (28/11): distância da alça de girar até a figura e tamanho mínimo, em px de tela
+const FOLGA_DO_GIRO = 40
+const LADO_MINIMO_TELA = 16
+/** Até onde, em px de tela, o começo do traço da caneta pega uma alça. */
+const ALCANCE_DA_ALCA = 30
+/** Distância mínima, em px de tela, das alças de tamanho e de girar até o centro (figura pequena). */
+const AFASTAR_ALCA = 50
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+const ICONE_DA_ALCA: Record<Alca, string> = {
+  mover: svg('M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3'),
+  tamanho: svg('M5 5l14 14M5 5h6M5 5v6M19 19h-6M19 19v-6'),
+  girar: svg('M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4'),
+}
+const TITULO_DA_ALCA: Record<Alca, string> = { mover: 'Mover a figura', tamanho: 'Mudar o tamanho', girar: 'Girar a figura' }
+const ICONE_DA_FIGURA: Record<TipoFigura, VNode> = {
+  retangulo: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <rect x="3.5" y="6" width="17" height="12" fill="none" stroke="currentColor" stroke-width="2.2" />
+    </svg>
+  ),
+  triangulo: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <path d="M12 4L21 20H3Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+    </svg>
+  ),
+  circulo: (
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2" />
+    </svg>
+  ),
+}
+/** A figura depois de arrastar uma alça até o ponto (px da planta). */
+function aplicarAlca(f: Figura, alca: Alca, p: Ponto, escala: number): Figura {
+  if (alca === 'mover') return moverPara(f, p)
+  if (alca === 'tamanho') return arrastarAlcaDeTamanho(f, p, LADO_MINIMO_TELA / escala, AFASTAR_ALCA / escala)
+  return girarPara(f, p)
+}
 
 function lerCaneta(chave: string): AlvoDaArea {
   try {
@@ -152,7 +207,29 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
   const [borracha, setBorracha] = useState(false)
   const trocarBorracha = (v: boolean) => {
     setBorracha(v)
-    if (v) trocarCantos([])
+    if (v) {
+      trocarCantos([])
+      setModoFigura(false)
+      trocarFigura(null)
+    }
+  }
+  // figuras prontas (28/11): retângulo, triângulo e círculo. A figura em ajuste (mover, tamanho,
+  // girar) só vive na tela; ao salvar, vira uma área comum (figuras.ts)
+  const [modoFigura, setModoFigura] = useState(false)
+  const [tipoFigura, setTipoFigura] = useState<TipoFigura>('retangulo')
+  const [figura, setFigura] = useState<Figura | null>(null)
+  const figuraAtual = useRef<Figura | null>(null)
+  const trocarFigura = (f: Figura | null) => {
+    figuraAtual.current = f
+    setFigura(f)
+  }
+  const ligarFiguras = (v: boolean) => {
+    setModoFigura(v)
+    trocarFigura(null)
+    if (v) {
+      setBorracha(false)
+      trocarCantos([])
+    }
   }
   // sem caminhão escolhido: o mapa das concretagens (uma cor por concretagem) ou a situação dos laudos
   const [vista, setVista] = useState<'concretagens' | 'laudos'>('concretagens')
@@ -251,9 +328,10 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
   const desenho = useRef<L.Canvas | null>(null)
   const grupoRotulos = useRef<L.LayerGroup | null>(null)
   // estado lido pelos ouvintes do mapa sem remontar o mapa
-  const atual = useRef({ camSel, pode, mouseDesenha, cor: '#1565c0', alvo: canetaAlvo, retas, borracha })
-  atual.current = { camSel, pode, mouseDesenha, cor: camAtual ? corDoCaminhao(camAtual.sequencia) : '#1565c0', alvo: canetaAlvo, retas, borracha }
+  const atual = useRef({ camSel, pode, mouseDesenha, cor: '#1565c0', alvo: canetaAlvo, retas, borracha, figuras: modoFigura, tipoFigura })
+  atual.current = { camSel, pode, mouseDesenha, cor: camAtual ? corDoCaminhao(camAtual.sequencia) : '#1565c0', alvo: canetaAlvo, retas, borracha, figuras: modoFigura, tipoFigura }
   const grupoCantos = useRef<L.LayerGroup | null>(null)
+  const grupoFigura = useRef<L.LayerGroup | null>(null)
   const aoTraco = useRef<(pts: Array<[number, number]>, comp: number) => void>(() => {})
   const aoTocarPeca = useRef<(id: string) => void>(() => {})
   const aoClicarMapa = useRef<(x: number, y: number) => void>(() => {})
@@ -332,6 +410,7 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
     camadasPeca.current = camadas
     grupoAreas.current = L.layerGroup().addTo(m)
     grupoCantos.current = L.layerGroup().addTo(m)
+    grupoFigura.current = L.layerGroup().addTo(m)
     // toque do dedo (ou clique do mouse que move) em qualquer lugar da planta: usado pela borracha
     m.on('click', (e: L.LeafletMouseEvent) => aoClicarMapa.current(e.latlng.lng, -e.latlng.lat))
 
@@ -513,7 +592,61 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
   useEffect(() => {
     trocarCantos([])
     setBorracha(false)
+    trocarFigura(null)
   }, [camSel, planta?.id])
+
+  // figura em ajuste: o contorno tracejado e três alças grandes (44 px, para o dedo). O dedo
+  // arrasta a alça (marcador do Leaflet); a caneta e o mouse que desenha passam pelo aoTraco
+  // (a caneta não chega no Leaflet), com a mesma conta.
+  useEffect(() => {
+    const g = grupoFigura.current
+    const m = mapa.current
+    if (!g || !m) return
+    g.clearLayers()
+    const f0 = figura
+    if (!f0 || !modoFigura || !camAtual) return
+    const cor = corDoCaminhao(camAtual.sequencia)
+    const escala = Math.pow(2, m.getZoom())
+    const folga = FOLGA_DO_GIRO / escala
+    const contorno = L.polygon(contornoDaFigura(f0).map(ll), {
+      renderer: desenho.current!,
+      interactive: false,
+      color: cor,
+      weight: 3,
+      dashArray: '8 6',
+      fillColor: cor,
+      fillOpacity: 0.15,
+    }).addTo(g)
+    const afastar = AFASTAR_ALCA / escala
+    const pos = alcas(f0, folga, afastar)
+    const marcadores = {} as Record<Alca, L.Marker>
+    let f = f0
+    for (const nome of ['girar', 'tamanho', 'mover'] as Alca[]) {
+      const mk = L.marker(ll(pos[nome]), {
+        draggable: true,
+        keyboard: false,
+        zIndexOffset: 1000,
+        icon: L.divIcon({ className: `cc-alca cc-alca-${nome}`, html: ICONE_DA_ALCA[nome], iconSize: [44, 44], iconAnchor: [22, 22] }),
+        title: TITULO_DA_ALCA[nome],
+      }).addTo(g)
+      mk.getElement()?.setAttribute('data-testid', `alca-${nome}`)
+      mk.getElement()?.style.setProperty('--cor-alca', cor)
+      mk.on('drag', () => {
+        const q = mk.getLatLng()
+        f = aplicarAlca(f0, nome, [q.lng, -q.lat], escala)
+        contorno.setLatLngs(contornoDaFigura(f).map(ll))
+        const novas = alcas(f, folga, afastar)
+        for (const outra of Object.keys(marcadores) as Alca[]) if (outra !== nome) marcadores[outra].setLatLng(ll(novas[outra]))
+      })
+      mk.on('dragend', () => {
+        // a alça solta fica onde o dedo parou até a tela redesenhar; põe já no lugar dela
+        // (a de girar volta para cima da figura), para o próximo toque achar a alça onde ela aparece
+        mk.setLatLng(ll(alcas(f, folga, afastar)[nome]))
+        trocarFigura(f)
+      })
+      marcadores[nome] = mk
+    }
+  }, [figura, modoFigura, planta, camSel, zoomAgora])
 
   // linhas retas: os cantos já tocados, ligados por linha, e o primeiro maior (tocar nele fecha)
   useEffect(() => {
@@ -523,7 +656,7 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
     const l = cantos.current
     const cor = camAtual ? corDoCaminhao(camAtual.sequencia) : '#1565c0'
     // com "Retas" ligado, os cantos das áreas de linhas retas já gravadas aparecem: arrastar move
-    if (retas && !borracha && camAtual && pode && planta && l.length === 0) {
+    if (retas && !borracha && !modoFigura && camAtual && pode && planta && l.length === 0) {
       for (const a of areasPorPlanta(camAtual.raiz).get(planta.id) ?? []) {
         if (!temCantosEditaveis(a.contorno)) continue
         for (const p of a.contorno)
@@ -535,7 +668,32 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
     l.forEach((p, i) =>
       L.circleMarker(ll(p), { renderer: desenho.current!, interactive: false, radius: i === 0 && l.length >= 3 ? 9 : 5, color: cor, weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(g),
     )
-  }, [nCantos, planta, camSel, retas, borracha, dados])
+  }, [nCantos, planta, camSel, retas, borracha, modoFigura, dados])
+
+  /** Toque no tipo: com figura em ajuste, troca o tipo; sem, põe uma no meio da tela (bom para o dedo). */
+  const escolherFigura = (t: TipoFigura) => {
+    setTipoFigura(t)
+    const f = figuraAtual.current
+    if (f) return trocarFigura(trocarTipo(f, t))
+    const m = mapa.current
+    if (!m) return
+    const escala = Math.pow(2, m.getZoom())
+    const c = m.getCenter()
+    const t0 = m.getSize()
+    trocarFigura(figuraNoPonto(t, c.lng, -c.lat, (Math.min(t0.x, t0.y) * 0.35) / escala))
+  }
+
+  /** Salva a figura: vira uma área como as outras (mesma caneta, peças, laje e Desfazer). */
+  const salvarFigura = () => {
+    const f = figuraAtual.current
+    const m = mapa.current
+    if (!f || !m) return
+    const contorno = contornoDaFigura(f)
+    const escala = Math.pow(2, m.getZoom())
+    if (areaDe(contorno) * escala * escala < 400) return setMsg('Figura pequena demais. Aumente pela alça do canto.')
+    trocarFigura(null)
+    salvarArea(contorno)
+  }
 
   const fecharRetas = () => {
     const m = mapa.current
@@ -639,6 +797,21 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
       // o clique do mapa que chega quando a caneta solta não pode valer como toque de borracha
       ultimaBorracha.current = Date.now()
       return recortarComTraco(traco, 100 / (escala * escala))
+    }
+    if (atual.current.figuras) {
+      // figuras: arrastar com a caneta (ou o mouse que desenha) dá o tamanho da figura; começar
+      // o traço numa alça mexe nela (mover, tamanho, girar). Toque curto não faz nada.
+      if (comprimento < 12) return
+      const ini = m.containerPointToLatLng(pts[0])
+      const fim = m.containerPointToLatLng(pts[pts.length - 1])
+      const a: Ponto = [ini.lng, -ini.lat]
+      const b: Ponto = [fim.lng, -fim.lat]
+      const f = figuraAtual.current
+      const alca = f ? alcaPerto(f, FOLGA_DO_GIRO / escala, a, ALCANCE_DA_ALCA / escala, AFASTAR_ALCA / escala) : null
+      if (f && alca) return trocarFigura(aplicarAlca(f, alca, b, escala))
+      const nova = figuraDaCaixa(atual.current.tipoFigura, a, b)
+      if (Math.min(nova.largura, nova.altura) * escala < LADO_MINIMO_TELA) return setMsg('Figura pequena demais. Arraste mais para dar o tamanho.')
+      return trocarFigura(nova)
     }
     if (atual.current.retas) {
       // linhas retas: cada toque da caneta (ou clique do mouse) é um canto. Tocar perto do
@@ -977,7 +1150,9 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
               {camAtual && pode
                 ? borracha
                   ? 'Borracha: toque apaga a área · traço em volta tira o pedaço'
-                  : `Caneta marca ${NOME_DA_CANETA[canetaAlvo].toLowerCase()}${retas ? ' por linhas retas' : ''} · dedo move e marca peça`
+                  : modoFigura
+                    ? `Figura marca ${NOME_DA_CANETA[canetaAlvo].toLowerCase()} · arraste as alças com o dedo ou a caneta`
+                    : `Caneta marca ${NOME_DA_CANETA[canetaAlvo].toLowerCase()}${retas ? ' por linhas retas' : ''} · dedo move e marca peça`
                 : 'Toque numa peça para ver os caminhões'}
               {aviso && <span data-testid="aviso-sync"> · {aviso}</span>}
             </p>
@@ -1083,17 +1258,29 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
             </div>
             <button
               type="button"
-              class={`cc-chip cc-retas-liga${retas && !borracha ? ' on' : ''}`}
-              aria-pressed={retas && !borracha}
+              class={`cc-chip cc-retas-liga${retas && !borracha && !modoFigura ? ' on' : ''}`}
+              aria-pressed={retas && !borracha && !modoFigura}
               data-testid="modo-retas"
               title="Desenhar a área por linhas retas, tocando os cantos" aria-label="Linhas retas"
               onClick={() => {
                 // com a borracha ligada, o toque em "Retas" volta para as linhas retas
-                trocarRetas(borracha ? true : !retas)
+                trocarRetas(borracha || modoFigura ? true : !retas)
                 setBorracha(false)
+                ligarFiguras(false)
               }}
             >
-              Retas
+              <Ferramenta icone="retas" texto="Retas" />
+            </button>
+            <button
+              type="button"
+              class={`cc-chip cc-retas-liga${modoFigura && !borracha ? ' on' : ''}`}
+              aria-pressed={modoFigura && !borracha}
+              data-testid="modo-figuras"
+              title="Pôr uma figura pronta: retângulo, triângulo ou círculo"
+              aria-label="Figuras"
+              onClick={() => ligarFiguras(!(modoFigura && !borracha))}
+            >
+              <Ferramenta icone="figuras" texto="Figuras" />
             </button>
             <button
               type="button"
@@ -1101,9 +1288,10 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
               aria-pressed={borracha}
               data-testid="modo-borracha"
               title="Apagar uma área: toque nela"
+              aria-label="Borracha"
               onClick={() => trocarBorracha(!borracha)}
             >
-              Borracha
+              <Ferramenta icone="borracha" texto="Borracha" />
             </button>
           </div>
         )}
@@ -1120,7 +1308,41 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
         </div>
       )}
 
-      {planta && camAtual && pode && retas && !borracha && (
+      {planta && camAtual && pode && modoFigura && !borracha && (
+        <div class="cc-retas-ancora">
+          <div class="cc-retas cc-figuras" role="group" aria-label="Figuras" data-testid="barra-figuras">
+            {TIPOS_DE_FIGURA.map((t) => (
+              <button
+                type="button"
+                key={t}
+                class={`cc-figura-tipo${tipoFigura === t ? ' on' : ''}`}
+                aria-pressed={tipoFigura === t}
+                aria-label={NOME_DA_FIGURA[t]}
+                title={NOME_DA_FIGURA[t]}
+                data-testid={`figura-${t}`}
+                onClick={() => escolherFigura(t)}
+              >
+                {ICONE_DA_FIGURA[t]}
+              </button>
+            ))}
+            {figura ? (
+              <>
+                <button type="button" class="cc-figura-tipo" aria-label="Cancelar a figura" title="Cancelar a figura" onClick={() => trocarFigura(null)} data-testid="figura-cancelar">
+                  ✕
+                </button>
+                <button type="button" class="principal" onClick={salvarFigura} data-testid="figura-salvar">
+                  Salvar
+                </button>
+                {grausDaFigura(figura) !== 0 && <span data-testid="figura-graus">{grausDaFigura(figura)}°</span>}
+              </>
+            ) : (
+              <span>Toque numa figura ou arraste com a caneta</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {planta && camAtual && pode && retas && !borracha && !modoFigura && (
         // no alto da planta, fora do .cc-mapa pelo mesmo motivo dos botões de zoom (a caneta não desenha em cima)
         <div class="cc-retas-ancora">
           <div class="cc-retas" role="group" aria-label="Linhas retas" data-testid="barra-retas">
@@ -1326,6 +1548,27 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
  * Laje do trecho aberto: a forma não traz o contorno, então ela é marcada por este botão.
  * `marca` mostra + / ✓ (caminhão escolhido); sem ela, o botão só escolhe a laje para ver.
  */
+/**
+ * Conteúdo dos botões de ferramenta (Retas, Figuras, Borracha): no tablet, o nome; no celular, só
+ * o ícone (28/11: os três nomes ao lado do seletor da caneta não cabiam com a fonte grande do
+ * aparelho). O nome continua no aria-label e no title do botão.
+ */
+function Ferramenta({ icone, texto }: { icone: 'retas' | 'figuras' | 'borracha'; texto: string }) {
+  const d = {
+    retas: 'M4 18L9 7l6 8 5-10',
+    figuras: 'M3 13h8v8H3zM16.5 3l4.5 8h-9zM17 14a3.5 3.5 0 1 0 0.01 0',
+    borracha: 'M15 4l5 5-9.5 9.5H6L3.5 16a1.5 1.5 0 0 1 0-2.1zM10 9l5 5M13 18.5h8',
+  }[icone]
+  return (
+    <>
+      <svg class="cc-ferr-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d={d} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span class="cc-ferr-txt">{texto}</span>
+    </>
+  )
+}
+
 function BotaoLaje({
   nome,
   ligada,

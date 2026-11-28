@@ -4,6 +4,21 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
+## 28/11/2026: nome do recinto dado no app (decisão do Nicolas, "Sim, pode criar"; desenho aprovado pelo Professor)
+
+- Tabela nova `fvs_nomes_recinto` (migração `20261128120000_fvs_nomes_recinto.sql`, só inclusão, `substitui_id` e `cancelado`; RLS de campo; só recinto tipo A). Bloco novo no fim de `nucleo/tabelas.ts`, com o ok do Professor para mexer no núcleo.
+- No painel: "Falta o nome" (sempre), "Dar nome" / "Trocar nome" / "Voltar ao nome do programa" e quem deu o nome e quando (só com `NOMES_RECINTO_LIGADO`). O nome vale na planta, na busca, nas listas e na planilha.
+- `NOMES_RECINTO_LIGADO` (`fvs/tabelas.ts`) liga só no build de testes; vira `true` fixo quando a migração entrar no oficial. A migração não foi aplicada em servidor nenhum por esta sessão: o Professor aplica no de testes.
+- Topo do painel: nome comprido quebra em até 60% da linha.
+- Formato novo do recinto (frente 20, branch `instalacoes/recinto-comodo-28-11`, ainda não na `trabalho`): código "RC-nn" no nome, nome do programa no `comodo`. O nome dado vai no `comodo`; a busca da planta acha o RC pelo nome sozinho. Bancada `?recintos=1` (RC-01 sem nome, RC-02 "Escada 2").
+- Testes: SQL (`testes_x_fvs_nomes_recinto.sql`), unidade (`nomes_recinto.test.ts`, inclusive ligado e desligado), integração com dois aparelhos (`testes/fvs_nomes_recinto.test.ts`, só no GitHub: o PostgREST dos testes é de Linux) e tela (`fvs_nomes_recinto.e2e.test.ts`: ligado em 375, 768 e 1024; desligado em 375 e 1024; nas duas fontes).
+
+## 28/11/2026: soma de m² do início e caixa da planta no tablet (pedidos do Professor)
+
+- Início do pavimento: "Laje: N de M m² desenhados liberados" passou a usar a escala da planta em que cada área foi desenhada (`escalaDaArea`), como a ficha e a planilha; antes contava sempre em 1:50. Teste de tela: a mesma planta em 1:100 dá 291 m² em vez de 73.
+- Pendência "Tirar do aparelho vira botão secundário" fechada: o botão já fica dentro de "⋯ Mais".
+- (26/11, commit `1cdf43e`, achado do FVS-5) No tablet, a caixa do nome da planta no topo cortava o nome ("Planta inte", "Água fria e") com espaço sobrando. Em planta sem as abas de tipo (instalações, furação), a caixa agora cresce até 262 px (701 a 900 px de tela) ou 330 px (acima). "Hidrantes, extintores e sprinklers" ainda corta em 768 e 800; cabe a partir de 1024. Teste de tela em 768, 800, 1024 e 1280.
+
 ## 26/11/2026 (manhã): aviso das lajes e "Buscar" em 375 (pedido do Professor)
 
 - Aba Lajes: com laje L no pacote (contorno do projeto, como na obra demo EXE-PV), o aviso "Nenhuma área de laje nesta planta" não aparece mais; sem L no pacote, segue. A regra da área desenhada não mudou (contar a laje do pacote como área fica para o Nicolas decidir). Página de teste: `?lajes=1`.

@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 import { conta } from '../nucleo/servicos'
 import type { PacoteLocalizado } from '../nucleo/pacote_obra'
 import { AbrirPacote } from './AbrirPacote'
+import { TituloViga } from './marca'
 
 export function Entrar({
   emailInicial,
@@ -39,7 +40,7 @@ export function Entrar({
 
   return (
     <main class="tela tela-estreita">
-      <h1>Sistema Obra</h1>
+      <TituloViga />
       {aviso && <p class="aviso">{aviso}</p>}
       <p>Digite seu e-mail. Vamos mandar um código por e-mail.</p>
       <p class="discreto">Se o site já pediu um código para abrir, este é outro: o código do app.</p>

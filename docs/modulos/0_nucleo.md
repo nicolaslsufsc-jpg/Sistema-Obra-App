@@ -45,6 +45,7 @@ Resumo, uma linha por migração (tabela completa no histórico):
 - `20261107210000_concreto_caneta.sql` (app/local): Aplicada em São Paulo (08/11/2026)
 - `20261108120000_fvs_resultado_c_nc.sql` (FVS (tarefa 3)): Aplicada em São Paulo (conferido em 18/11/2026: regra C/NC/NA e gatilho `fvs_converter_resultado` no banco; já estava lá antes desta sessão)
 - `20261121120000_nucleo_convites.sql` (Login (branch `login/convites`)): **Ainda não aplicada.** Convites de pessoa sem e-mail; o Professor aplica depois do merge (aprovado pelo Nicolas em 21/11/2026)
+- `20261128120000_fvs_nomes_recinto.sql` (FVS, branch `fvs/nome-recinto-28-11`): **Não aplicada no oficial** (o Nicolas ainda não quer levar coisa nova ao oficial, 28/11). O Professor aplica só no servidor de testes
 
 Seeds: `seed/01_obra_teste.sql` (PR 2) aplicado em São Paulo (04/11), a obra TESTE existe com 3 pavimentos. `seed/02_obra_exemplo.sql` aplicado em São Paulo em 18/11/2026 com o "pode" do Nicolas: obra EXE ("Obra Exemplo", fictícia) com 5 pavimentos, para o teste do servidor com login.
 No projeto antigo dos EUA só as 4 do núcleo chegaram a ser aplicadas (03/11); as do Concreto e do Projetos nunca entraram lá.
@@ -84,5 +85,6 @@ Entregas 1 a 5 prontas. Casca pronta para os módulos entrarem em paralelo (regi
 |---|---|---|
 | Projetos | Nome completo da obra piloto: nome da obra piloto | Feito no seed (04/11), falta o Nicolas confirmar e aplicar |
 | Projetos | `empresas` nasce no módulo; se a FVS também precisar, sobe para o núcleo | Só ciência. Quando a FVS pedir, o núcleo assume |
+| FVS | Nome de recinto dado no app (28/11/2026): bloco novo `TABELAS_FVS_NOMES_RECINTO` (`fvs_nomes_recinto`) no fim de `TABELAS_SINCRONIZADAS` e `BLOCOS_SINCRONIZADOS` (`nucleo/tabelas.ts`), só quando `NOMES_RECINTO_LIGADO` (`fvs/tabelas.ts`) é verdadeiro | Feito em 28/11, aprovado pelo Professor (o Nicolas o liberou para aprovar mudança no núcleo). Hoje ligado só no build de testes (`VITE_TESTE_MODULOS_FORA_DO_MENU=1`); vira `true` fixo quando a migração `20261128120000_fvs_nomes_recinto.sql` entrar no oficial |
 
 Pedidos já atendidos (Concreto, FVS estrutura, Documentos, Projetos/distribuição): no histórico.

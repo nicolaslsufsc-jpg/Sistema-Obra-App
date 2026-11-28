@@ -24,7 +24,7 @@ import {
   type AreaDeLaje,
   type Ponto,
 } from '../areas'
-import { anexarFoto, ligarEntrePecas, localDoRegistro, type PecaParaLigar, avisoHoraNaFrente, baixarPlanta, criarArea, redesenharPeca, voltarAoOriginal, desfazerLote, desmarcarR, ehDeAmbientes, ehDeArmadura, ehDeFuracao, ehDeFundacao, ehDeVedacao, horaNaFrente, marcarLote, mudarArea, observar, podeRegistrar, quemMarcou, registrarTratativa, reduzirFoto, textoDoErroDeGravacao, marcarPelosFuros, marcarVariosC, tocarItem, urlDaFoto, voltarItem, ligarDepoisDe, prazoDoItemNaPeca, prazosDoLote, type Contexto } from '../dados'
+import { anexarFoto, ligarEntrePecas, localDoRegistro, type PecaParaLigar, avisoHoraNaFrente, baixarPlanta, criarArea, redesenharPeca, voltarAoOriginal, darNomeAoRecinto, voltarAoNomeDoPrograma, desfazerLote, desmarcarR, ehDeAmbientes, ehDeArmadura, ehDeFuracao, ehDeFundacao, ehDeVedacao, horaNaFrente, marcarLote, mudarArea, observar, podeRegistrar, quemMarcou, registrarTratativa, reduzirFoto, textoDoErroDeGravacao, marcarPelosFuros, marcarVariosC, tocarItem, urlDaFoto, voltarItem, ligarDepoisDe, prazoDoItemNaPeca, prazosDoLote, type Contexto } from '../dados'
 import { observacaoDoPrazo, perguntaDoLote, perguntaDoPrazo, seloDoPrazo } from '../prazos'
 import { ehDaLigacao, maisLigados, pecasNasAreas, temLigacaoEntrePecas, textoDasLigacoes } from '../ligacoes'
 import { ehDoConcreto } from '../rastreio'
@@ -129,6 +129,8 @@ import { CampoTratativa } from './CampoTratativa'
 import { eventoDaTratativa, repetiuNoLocal, responsaveisDaObra, tratativaDaRodada } from '../tratativas'
 import { pecasDoMesmoDesenho } from '../mesmo_desenho'
 import { avisoDeRevisaoNova, chaveDoRedesenho, comRedesenhos, TIPOS_REDESENHAVEIS } from '../redesenhos'
+import { comNomesDeRecinto, ehRecinto, faltaONome, limparNome, NOME_DO_RECINTO_MAX, textoDeQuemNomeou } from '../nomes_recinto'
+import { NOMES_RECINTO_LIGADO } from '../tabelas'
 import { ARRASTE_MINIMO_PX, pecasNoRetangulo, retanguloEntre } from '../selecao'
 import { ambientesCalculados, chaveDaEscolhaDoPonto, disciplinaDePontos, escolhaLembradaDoPonto, fichaDosPontos, fichasDoPonto, lembrarEscolhaDoPonto, nomeDoFiltroDePontos, nomeDoPonto, opcoesDoFiltroDePontos, PONTOS_PARA_JUNTAR, pontoTocado, pontosNoFiltro, pontosPorQuadrado, zoomDosPontos, type FiltroDePontos } from '../pontos'
 import { anotarToque, esquecerToque, type Toque } from '../toques'
@@ -384,7 +386,11 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
 
   // pilar e viga redesenhados à mão (fvs_redesenhos, 23/11): o contorno novo entra no lugar do original
   // do pacote, e daí para a frente a planta (desenho, cor, toque, seleção, contagem) só vê ele
-  const manifest = useMemo(() => comRedesenhos(pacote?.manifest, dados.redesenhos, planta.setor_id), [pacote, dados.redesenhos, planta.setor_id])
+  // recinto com nome dado no app (fvs_nomes_recinto, 28/11): o nome da pessoa vence o do programa
+  const manifest = useMemo(
+    () => comNomesDeRecinto(comRedesenhos(pacote?.manifest, dados.redesenhos, planta.setor_id), dados.nomesDeRecinto),
+    [pacote, dados.redesenhos, dados.nomesDeRecinto, planta.setor_id],
+  )
   // áreas de laje desenhadas nesta planta (as coordenadas só valem no trecho em que foram desenhadas)
   const areasDoPavimento = dados.areasDe.get(planta.pavimento_id)
   // planta de armadura de laje (uma por direção, 20/11/2026): tem as coordenadas da forma do pavimento, então
@@ -1629,6 +1635,41 @@ O redesenho fica guardado no histórico.`)) return
             executar(async () => {
               await voltarAoOriginal(c, r)
               avisar(`${nome} voltou ao contorno original.`)
+            }).then(() => abrirPainel(id))
+          }
+        : undefined,
+    }
+  }
+
+  /**
+   * Recinto ("RC-nn" das instalações, ou o "Recinto sem nome N" dos pacotes antigos; ehRecinto): "Falta o nome"
+   * enquanto ninguém deu nome e, com NOMES_RECINTO_LIGADO, dar, trocar ou voltar ao nome do programa (28/11).
+   */
+  const recintoDoPainel = (id: string | null, e: ElementoPacote | undefined): RecintoNoPainel | undefined => {
+    if (!id || !e || !ehRecinto(id, e, dados.nomesDeRecinto)) return undefined
+    const n = dados.nomesDeRecinto?.get(id)
+    const falta = faltaONome(id, e.nome_do_programa ?? e.nome, e.pendencia, dados.nomesDeRecinto)
+    if (!NOMES_RECINTO_LIGADO) return falta ? { falta } : undefined
+    return {
+      falta,
+      // o nome que aparece: o cômodo do recinto "RC-nn" (ou o nome, no pacote antigo)
+      nome: e.comodo ?? e.nome,
+      feito: n ? textoDeQuemNomeou(n, (u) => quemMarcou({ usuario_id: u }, dados, usuario.id), quando) : undefined,
+      doPrograma: n ? (e.nome_do_programa ?? undefined) : undefined,
+      aoSalvar: (nome: string) =>
+        executar(async () => {
+          await darNomeAoRecinto(c, { elementoId: id, nome, atual: n })
+          avisar(`Nome do recinto: ${limparNome(nome)}.`)
+        }).then(() => abrirPainel(id)),
+      aoVoltar: n
+        ? () => {
+            const programa = e.nome_do_programa
+            if (!confirm(`${programa ? `Voltar ao nome do programa (${programa})?` : 'Tirar o nome dado? O recinto volta a ficar sem nome.'}
+
+O nome dado fica guardado no histórico.`)) return
+            executar(async () => {
+              await voltarAoNomeDoPrograma(c, n)
+              avisar(programa ? `O recinto voltou a ${programa}.` : 'O recinto voltou a ficar sem nome.')
             }).then(() => abrirPainel(id))
           }
         : undefined,
@@ -3704,6 +3745,7 @@ O redesenho fica guardado no histórico.`)) return
           area={areaSel}
           aoRedesenhar={areaSel ? () => comecarDesenho(areaSel.id) : undefined}
           redesenho={redesenhoDoPainel(sel, pecaSel)}
+          recinto={recintoDoPainel(sel, pecaSel)}
           aoApagarArea={areaSel ? () => apagarArea(areaSel) : undefined}
           abertas={abertasDe(sel)}
           abertaInicial={sel === pecaInicial ? (fichaCampoInicial ?? (itemInicial ? SO_NO_APP : undefined)) : undefined}
@@ -3761,6 +3803,21 @@ interface RedesenhoNoPainel {
   aoVoltar?: () => void
 }
 
+/** O nome do recinto, como o painel mostra (28/11). Desligado (NOMES_RECINTO_LIGADO), só `falta`. */
+interface RecintoNoPainel {
+  /** ninguém deu nome e o do programa é provisório ("Recinto sem nome N") */
+  falta: boolean
+  /** o nome que vale agora (o campo começa com ele) */
+  nome?: string
+  /** "Nome dado por Ana em 28/11 10:15" */
+  feito?: string
+  /** com nome dado: o nome que o programa tinha dado */
+  doPrograma?: string
+  /** só com a função ligada */
+  aoSalvar?: (nome: string) => void
+  aoVoltar?: () => void
+}
+
 /** Os outros locais que o C marca junto (unidade de conferência por trecho, área ou pavimento: ideia 14). */
 interface GrupoDoPainel {
   unidade: 'trecho' | 'area' | 'pavimento'
@@ -3795,6 +3852,8 @@ interface PropsPainel {
   aoApagarArea?: () => void
   /** só pilar e viga: "Redesenhar" no fim da ficha e, se já foi redesenhado, quem, quando e "Voltar ao original" */
   redesenho?: RedesenhoNoPainel
+  /** só recinto: "Falta o nome" e, com a função ligada, dar ou trocar o nome (28/11) */
+  recinto?: RecintoNoPainel
   /** fichas abertas desta peça no sistema oficial (mais de uma = duplicada) */
   abertas: FichaCampo[]
   /** vindo da lista de reprovações: a ficha e o item que o painel mostra primeiro */
@@ -4379,6 +4438,7 @@ function Painel(p: PropsPainel) {
           mexeuNoPainel.current = true
         }}
       >
+        {p.recinto && <NomeDoRecinto key={p.id} r={p.recinto} pode={p.pode} />}
         {/* cômodo fora da ficha: os vãos dele também não contam nela (eram marcáveis na área comum) */}
         {p.furos.length > 0 && !p.foraDaFicha && (
           <div class="fv-sec fv-irmaos" data-testid={peca.tipo === 'A' ? 'fvs-esquadrias-do-ambiente' : 'fvs-furos-da-viga'}>
@@ -4693,6 +4753,82 @@ function Painel(p: PropsPainel) {
         </div>
       </div>
     </aside>
+  )
+}
+
+/** O nome do recinto no painel (28/11): "Falta o nome" e, com a função ligada, dar ou trocar o nome. */
+function NomeDoRecinto({ r, pode }: { r: RecintoNoPainel; pode: boolean }) {
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState('')
+  const limpo = limparNome(texto)
+  const podeEditar = pode && !!r.aoSalvar
+  if (!r.falta && !r.feito && !podeEditar) return null
+  const salvar = () => {
+    if (!limpo || !r.aoSalvar) return
+    setEditando(false)
+    if (limpo !== r.nome) r.aoSalvar(limpo)
+  }
+  return (
+    <div class="fv-sec fv-recinto" data-testid="fvs-recinto-nome">
+      {r.falta && (
+        <p class="aviso" data-testid="fvs-falta-nome">
+          Falta o nome deste recinto: a prancha não tem.{podeEditar ? ' Toque em "Dar nome".' : ''}
+        </p>
+      )}
+      {r.feito && (
+        <p class="discreto" data-testid="fvs-nome-dado">
+          {r.feito}.{r.doPrograma ? ` O programa tinha dado "${r.doPrograma}".` : ''}
+        </p>
+      )}
+      {podeEditar &&
+        (editando ? (
+          <form
+            class="fv-recinto-campo"
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              salvar()
+            }}
+          >
+            <label>
+              Nome do recinto
+              <input
+                type="text"
+                data-testid="fvs-recinto-campo"
+                value={texto}
+                maxLength={NOME_DO_RECINTO_MAX}
+                autoFocus
+                onInput={(ev) => setTexto((ev.target as HTMLInputElement).value)}
+              />
+            </label>
+            <div class="fv-nc-acoes">
+              <button type="submit" data-testid="fvs-recinto-salvar" disabled={!limpo}>
+                Salvar
+              </button>
+              <button type="button" class="fv-link" onClick={() => setEditando(false)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div class="fv-nc-acoes">
+            <button
+              type="button"
+              data-testid="fvs-recinto-dar-nome"
+              onClick={() => {
+                setTexto(r.falta ? '' : (r.nome ?? ''))
+                setEditando(true)
+              }}
+            >
+              {r.falta ? 'Dar nome' : 'Trocar nome'}
+            </button>
+            {r.aoVoltar && (
+              <button type="button" class="fv-link" data-testid="fvs-recinto-voltar" onClick={r.aoVoltar}>
+                {r.doPrograma ? 'Voltar ao nome do programa' : 'Tirar o nome dado'}
+              </button>
+            )}
+          </div>
+        ))}
+    </div>
   )
 }
 

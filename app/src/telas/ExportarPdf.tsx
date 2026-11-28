@@ -78,7 +78,7 @@ export function Folha({ folha, obra, quem, quando }: { folha: FolhaPdf; obra: Pi
           <figcaption>{im.legenda}</figcaption>
         </figure>
       ))}
-      <footer class="sf-rodape">Sistema Obra · {folha.modulo} · com o que estava neste aparelho na hora</footer>
+      <footer class="sf-rodape">VIGA · {folha.modulo} · com o que estava neste aparelho na hora</footer>
     </article>
   )
 }

@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="10" fill="#1f4e79"/>
-  <rect x="11" y="15" width="42" height="7" fill="#fff"/>
-  <rect x="14" y="15" width="7" height="34" fill="#fff"/>
-  <rect x="43" y="15" width="7" height="34" fill="#fff"/>
-  <rect x="9" y="49" width="46" height="4" fill="#fff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218 218"><rect width="218" height="218" rx="22" fill="#14222f"/><path d="M47.50 60.80L69.31 43.36L169.61 43.36L147.81 60.80L47.50 60.80" fill="#646a6d"/><path d="M147.81 60.80L169.61 43.36L169.61 69.52L147.81 86.97L147.81 60.80" fill="#9c9e9a"/><path d="M112.92 86.97L134.72 69.52L134.72 130.58L112.92 148.03L112.92 86.97" fill="#936f21"/><path d="M112.92 148.03L134.72 130.58L169.61 130.58L147.81 148.03L112.92 148.03" fill="#646a6d"/><path d="M147.81 148.03L169.61 130.58L169.61 156.75L147.81 174.19L147.81 148.03" fill="#9c9e9a"/><path d="M47.50 60.80H147.81V86.97H47.50Z" fill="#f7f0e1"/><path d="M82.39 86.97H112.92V148.03H82.39Z" fill="#e8a317"/><path d="M47.50 148.03H147.81V174.19H47.50Z" fill="#f7f0e1"/></svg>

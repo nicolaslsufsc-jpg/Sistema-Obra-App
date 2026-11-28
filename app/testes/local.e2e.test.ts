@@ -2106,14 +2106,15 @@ suite('modo sem conta com a pasta da obra (Chromium)', () => {
           return fundo
         }
 
-        // sem escolha: claro (creme da paleta do app), com o botão do tema escuro no menu
+        // sem escolha: claro, com o botão do tema escuro no menu. Desde a marca VIGA (28/11/2026) o fundo do
+        // menu é o bege do PDF (#e2d9c6) no claro e a noite (#14222f) no escuro; as outras telas seguem no creme
         await abrirNaObra(p)
         const botao = p.getByTestId('botao-tema')
         expect(await botao.getAttribute('aria-label')).toBe('Tema escuro')
         expect(await p.getByRole('button', { name: 'Tema escuro', exact: true }).count()).toBe(1)
         expect((await botao.boundingBox()).height).toBeGreaterThanOrEqual(44)
         expect((await botao.boundingBox()).width).toBeGreaterThanOrEqual(44)
-        expect(await passar('claro')).toBe('rgb(249, 243, 227)')
+        expect(await passar('claro')).toBe('rgb(226, 217, 198)')
 
         // tema escuro: continua escuro depois de fechar e abrir o app
         await abrirNaObra(p)
@@ -2121,7 +2122,7 @@ suite('modo sem conta com a pasta da obra (Chromium)', () => {
         expect(await p.getByTestId('botao-tema').getAttribute('aria-label')).toBe('Tema claro')
         await abrirNaObra(p)
         expect(await p.evaluate(() => document.documentElement.dataset.tema)).toBe('escuro')
-        expect(await passar('escuro')).toBe('rgb(14, 24, 36)')
+        expect(await passar('escuro')).toBe('rgb(20, 34, 47)')
 
         // e volta ao claro
         await abrirNaObra(p)

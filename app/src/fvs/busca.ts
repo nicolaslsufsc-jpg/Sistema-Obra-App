@@ -50,10 +50,13 @@ export function textoDoComodo(e: { comodo?: string; grupo?: string }): string | 
  * 1 = começo do nome, com pelo menos 3 letras ("living 303", "303 suite"), 0 = não. Sem acento e sem espaço,
  * e sempre com o apartamento: só o nome do cômodo ("Living") não basta, há um em cada apartamento.
  */
-export function casaComodo(e: { comodo?: string; grupo?: string }, texto: string): 0 | 1 | 2 {
+export function casaComodo(e: { comodo?: string; grupo?: string; nome?: string }, texto: string): 0 | 1 | 2 {
   if (!e.comodo) return 0
   const q = semAcento(texto)
   const c = semAcento(e.comodo)
+  // recinto das instalações ("RC-nn", 28/11/2026): o nome é um só na obra, e a área comum não tem número de
+  // apartamento; acha só pelo nome ("casa de bombas", "escada")
+  if (e.nome && /^RC-\d+$/.test(e.nome)) return q === c ? 2 : q.length >= 3 && c.startsWith(q) ? 1 : 0
   const g = semAcento(e.grupo ?? '')
   const num = g.replace(/^APTO/, '')
   if (!q || !num) return 0

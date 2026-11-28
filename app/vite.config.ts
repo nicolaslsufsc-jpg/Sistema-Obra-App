@@ -61,9 +61,9 @@ export default defineConfig(({ mode }) => ({
       useCredentials: true,
       includeAssets: ['icone.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Sistema Obra',
-        short_name: 'Obra',
-        description: 'FVS, projetos, concreto e documentos da obra, com uso offline.',
+        name: 'VIGA',
+        short_name: 'VIGA',
+        description: 'Verificação, Inspeção e Gestão de Atividades: FVS, projetos, concreto e documentos da obra, com uso offline.',
         lang: 'pt-BR',
         start_url: '/',
         scope: '/',
@@ -72,8 +72,9 @@ export default defineConfig(({ mode }) => ({
         // (src/telas/instalado.ts): assim a faixa "Instale o app" some também na aba do navegador.
         related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
         orientation: 'any',
-        background_color: '#f4f6f8',
-        theme_color: '#1f4e79',
+        // cores da marca VIGA (28/11/2026, tema.css › --viga-bege e --viga-azul)
+        background_color: '#e2d9c6',
+        theme_color: '#183951',
         icons: [
           { src: 'icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icone-512.png', sizes: '512x512', type: 'image/png' },
@@ -83,8 +84,9 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         // Só a casca do app vai para o cache. Dados do Supabase nunca passam pelo cache:
         // o que é offline fica no banco local (IndexedDB).
+        // .woff2: a fonte Archivo do menu (marca VIGA), embutida no app para abrir sem internet.
         // .wasm: o leitor de IFC precisa dele para abrir sem internet; é maior que o limite padrão de 2 MB.
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,wasm}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,wasm,woff2}'],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,

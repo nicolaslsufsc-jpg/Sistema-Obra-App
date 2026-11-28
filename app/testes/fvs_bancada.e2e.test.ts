@@ -5936,6 +5936,35 @@ suite('FVS na bancada (Chrome)', () => {
       const pavimento = p.getByTestId('fvs-pavimento')
       await noInicio(p)
       expect(await p.getByTestId('fvs-resumo-lajes').innerText()).toContain('73 de 73 m²')
+      // a soma do início usa a escala da planta em que a área foi desenhada, como a ficha (28/11/2026):
+      // a mesma planta em 1:100 dá 4 vezes o m² (antes, o início contava sempre em 1:50)
+      const [{ planta_id: plantaDaArea }] = await areasGravadas()
+      const mudarEscala = (escala: number | null) =>
+        p.evaluate(`new Promise((ok, erro) => {
+          const r = indexedDB.open('sistema-obra-fvs')
+          r.onerror = () => erro(r.error)
+          r.onsuccess = () => {
+            const t = r.result.transaction('pacotes', 'readwrite')
+            const s = t.objectStore('pacotes')
+            const g = s.get('${plantaDaArea}')
+            g.onsuccess = () => {
+              const m = g.result.manifest
+              if (${escala} === null) delete m.escala
+              else m.escala = ${escala}
+              s.put(g.result)
+            }
+            t.oncomplete = () => { r.result.close(); ok(true) }
+            t.onerror = () => erro(t.error)
+          }
+        })`)
+      await mudarEscala(100)
+      await p.goto(`${url}?abrir=0`)
+      await noInicio(p)
+      await expect.poll(() => p.getByTestId('fvs-resumo-lajes').innerText()).toContain('291 de 291 m²')
+      await mudarEscala(null)
+      await p.goto(`${url}?abrir=0`)
+      await noInicio(p)
+      await expect.poll(() => p.getByTestId('fvs-resumo-lajes').innerText()).toContain('73 de 73 m²')
       // a área não entra na conta de peças da forma
       expect(await pavimento.innerText()).toContain('de 62 peças liberadas')
       await p.getByTestId('fvs-busca-obra').fill('Laje Trecho')

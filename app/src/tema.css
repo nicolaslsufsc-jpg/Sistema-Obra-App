@@ -5,13 +5,47 @@
    Padrão: claro. Escuro (menu da obra › Tema escuro): <html data-tema="escuro">.
    Gerado a partir das cores que existiam; cor nova entra aqui, nunca solta num CSS. */
 :root {
-  /* paleta do app (guia de estilo, docs/DESIGN.md, 21/11/2026) */
-  --cor-marinho: #142332;
-  --cor-areia: #ddccb7;
-  --cor-creme: #f9f3e3;
+  /* paleta do app (guia de estilo, docs/DESIGN.md, 21/11/2026; desde 28/11/2026 com os valores da marca VIGA:
+     marinho = azul #183951, creme = #f7f0e1, areia = bege #e2d9c6) */
+  --cor-marinho: #183951;
+  --cor-areia: #e2d9c6;
+  --cor-creme: #f7f0e1;
   --cor-branco: #ffffff;
-  --cor-cinza: #5b6470;
+  --cor-cinza: #565f6a;
   --cor-cinza-claro: #d9d4ca;
+  --cor-amarelo: #e8a317; /* destaque da marca VIGA: botão principal da barra, rótulos */
+  --fonte-app: var(--fonte-viga); /* fonte da marca no app inteiro (decisão do Nicolas, 28/11/2026) */
+  --raio-cartao: 12px; /* cartões e botões da marca VIGA; o --raio-max de 4 px segue nas tabelas */
+  /* marca VIGA (PDF do designer, 28/11/2026): cores tiradas do arquivo, sem arredondar */
+  --viga-azul: #183951; /* barra do topo, quadrado dos ícones, títulos */
+  --viga-noite: #14222f; /* caixa da obra no celular, fundo do ícone do app */
+  --viga-bege: #e2d9c6; /* fundo do menu */
+  --viga-creme: #f7f0e1; /* letras do logo e texto sobre o azul */
+  --viga-creme-texto: #f5f0e6; /* nome da obra na barra */
+  --viga-amarelo: #e8a317; /* alma da viga, "MÓDULO DA OBRA", botão Instalar, destaque dos ícones */
+  --viga-marrom: #5e5440; /* régua e nome do cartão "em breve" */
+  --viga-marrom-claro: #827867; /* texto do cartão "em breve" */
+  --viga-bege-escuro: #e9dfc8; /* quadrado do ícone "em breve" */
+  --viga-borda-selo: #efe8da; /* contorno do selo "em breve" */
+  --viga-aco-escuro: #646a6d; /* faces do perfil no logo */
+  --viga-aco-claro: #9c9e9a;
+  --viga-alma-sombra: #936f21;
+  /* papéis da marca que trocam com o tema */
+  --viga-fundo: var(--viga-bege);
+  --viga-cartao: var(--cor-branco);
+  --viga-cartao-texto: var(--viga-azul);
+  --viga-barra: var(--viga-azul);
+  --viga-barra-texto: var(--viga-creme);
+  --viga-borda-barra: var(--viga-bege);
+  --viga-logo-letra: var(--viga-creme);
+  --viga-icone-fundo: var(--viga-azul);
+  --viga-icone-traco: #ffffff;
+  --viga-apagado-borda: #ffffff;
+  --viga-rotulo-texto: #7a5200; /* "MÓDULO DA OBRA" no bege: o amarelo escurecido, 4,9:1 (o #e8a317 dá 1,5:1) */
+  --viga-futuro-texto: var(--viga-marrom); /* texto do "em breve": o #827867 do PDF dá 3,1:1 no bege */
+  /* fonte da marca: Archivo (SIL Open Font License 1.1), embutida pelo @fontsource/archivo */
+  --fonte-viga: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --raio-viga: 12px; /* cartões e botões do menu (PDF: 12 px numa tela de 1920) */
   /* cores de status: só para status, nunca para enfeitar */
   --status-liberado: #2e7d32;
   --status-pendente: #c98a00;
@@ -38,9 +72,9 @@
   --papel-cabeca: #ececec;
   --papel-zebra: #f6f6f6;
   --borda-000000: #000000;
-  --borda-111111: #142332;
+  --borda-111111: #183951;
   --borda-1565c0: #1565c0;
-  --borda-1f4e79: #142332;
+  --borda-1f4e79: #183951;
   --borda-21751a: #2e7d32;
   --borda-2e7d32: #2e7d32;
   --borda-5561c4: #5561c4;
@@ -59,12 +93,12 @@
   --borda-e8b4b0: #e8b4b0;
   --borda-ffffff: #ffffff;
   --fundo-1565c0: #1565c0;
-  --fundo-1b1c1e: #142332;
-  --fundo-1f4e79: #142332;
+  --fundo-1b1c1e: #183951;
+  --fundo-1f4e79: #183951;
   --fundo-21751a: #2e7d32;
   --fundo-2a2b2d: #1f3247;
   --fundo-b3261e: #c62828;
-  --fundo-dceafb: #ddccb7;
+  --fundo-dceafb: #e2d9c6;
   --fundo-e2f1da: #e2f1da;
   --fundo-e4e5e2: #e8dfcc;
   --fundo-e4edf5: #ece1d1;
@@ -78,7 +112,7 @@
   --fundo-eef2f6: #f3ecda;
   --fundo-f1f1ee: #f3ecda;
   --fundo-f3f5f8: #f3ecda;
-  --fundo-f4f6f8: #f9f3e3;
+  --fundo-f4f6f8: #f7f0e1;
   --fundo-f6edfa: #f6edfa;
   --fundo-fbe3e1: #fbe3e1;
   --fundo-fdecea: #fdecea;
@@ -87,32 +121,34 @@
   --fundo-fff4d6: #fff4d6;
   --fundo-fff4e0: #fff4e0;
   --fundo-ffffff: #ffffff;
+  /* textos: desde o fundo bege da VIGA (28/11/2026) o cinza, o verde, o vermelho, o azul e os marrons de texto ficaram
+     um pouco mais escuros, para passar 4,5:1 no bege (antes só precisavam passar no creme) */
   --texto-000000: #000000;
-  --texto-0d3c78: #142332;
-  --texto-14202b: #142332;
-  --texto-1565c0: #1565c0;
-  --texto-173c5e: #142332;
-  --texto-1b1c1e: #142332;
+  --texto-0d3c78: #183951;
+  --texto-14202b: #183951;
+  --texto-1565c0: #135db0;
+  --texto-173c5e: #183951;
+  --texto-1b1c1e: #183951;
   --texto-1b5e20: #1b5e20;
-  --texto-1f4e79: #142332;
-  --texto-21751a: #2e7d32;
-  --texto-222222: #142332;
+  --texto-1f4e79: #183951;
+  --texto-21751a: #276a2b;
+  --texto-222222: #183951;
   --texto-2f3a99: #2f3a99;
-  --texto-4d5a67: #5b6470;
-  --texto-52606d: #5b6470;
-  --texto-5b5d61: #5b6470;
-  --texto-5d5f63: #5b6470;
-  --texto-5f6c79: #5b6470;
+  --texto-4d5a67: #565f6a;
+  --texto-52606d: #565f6a;
+  --texto-5b5d61: #565f6a;
+  --texto-5d5f63: #565f6a;
+  --texto-5f6c79: #565f6a;
   --texto-6a1b9a: #6a1b9a;
   --texto-6b4f00: #6b4f00;
   --texto-7a1a14: #7a1a14;
   --texto-7a4500: #7a4500;
   --texto-7a5200: #7a5200;
-  --texto-8a96a3: #767d86;
+  --texto-8a96a3: #595f65;
   --texto-8e1b16: #8e1b16;
-  --texto-9a5d00: #9a5d00;
-  --texto-b3261e: #c62828;
-  --texto-d95c00: #d95c00;
+  --texto-9a5d00: #885200;
+  --texto-b3261e: #b32424;
+  --texto-d95c00: #9c4200;
   --texto-dbe6f0: #dbe6f0;
   --texto-e4edf5: #e4edf5;
   --texto-fff0e3: #fff0e3;
@@ -133,10 +169,23 @@
   --cor-primaria-texto: var(--cor-creme);
   --cor-selecionado: var(--cor-areia);
   --cor-selecionado-texto: var(--cor-marinho);
+  /* marca VIGA no escuro (proposta de 28/11/2026: o PDF só mostra o claro). Mesma paleta: a noite vira o
+     fundo, o azul vira o cartão, o creme vira o texto; a barra e o amarelo não mudam. */
+  --viga-fundo: var(--viga-noite);
+  --viga-cartao: var(--viga-azul);
+  --viga-cartao-texto: var(--viga-creme);
+  --viga-barra: var(--viga-azul);
+  --viga-borda-barra: var(--viga-bege);
+  --viga-icone-fundo: var(--viga-noite);
+  --viga-marrom: #c9bfa9; /* o "em breve" clareia no escuro (o #5e5440 dá 2,2:1 na noite) */
+  --viga-marrom-claro: #b3a88f;
+  --viga-futuro-texto: var(--viga-marrom-claro);
+  --viga-apagado-borda: var(--viga-marrom-claro);
+  --viga-rotulo-texto: var(--viga-amarelo); /* na noite o amarelo do PDF passa (7,5:1) */
   --borda-000000: #cccccc;
   --borda-111111: #bbbbbb;
   --borda-1565c0: #64a8f0;
-  --borda-1f4e79: #ddccb7;
+  --borda-1f4e79: #e2d9c6;
   --borda-21751a: #6cc864;
   --borda-2e7d32: #6cc864;
   --borda-5561c4: #6872ca;
@@ -182,15 +231,15 @@
   --fundo-fff3cd: #453c21;
   --fundo-fff4d6: #453b21;
   --fundo-fff4e0: #453821;
-  --fundo-ffffff: #142332;
+  --fundo-ffffff: #183951;
   --texto-000000: #eef1f4;
-  --texto-0d3c78: #ddccb7;
+  --texto-0d3c78: #e2d9c6;
   --texto-14202b: #f3ebdc;
   --texto-1565c0: #64a8f0;
   --texto-173c5e: #f3ebdc;
   --texto-1b1c1e: #f3ebdc;
   --texto-1b5e20: #6cc864;
-  --texto-1f4e79: #ddccb7;
+  --texto-1f4e79: #e2d9c6;
   --texto-21751a: #6cc864;
   --texto-222222: #f3ebdc;
   --texto-2f3a99: #929add;
@@ -217,7 +266,7 @@
   --fundo-faixa-1: #94401a;
   --fundo-faixa-2: #a3221b;
   --fundo-faixa-3: #6e1712;
-  --primaria-claro: #ddccb7;
+  --primaria-claro: #e2d9c6;
   --erro-claro: #ff9b94;
   --ok-borda-claro: #6cc864;
 }

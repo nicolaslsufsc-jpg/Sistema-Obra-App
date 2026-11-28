@@ -118,12 +118,11 @@
   overflow-x: hidden;
 }
 
-/* botão no canto do menu (versão PC desligada) */
+/* botão no fim do menu (versão PC desligada). Até 28/11/2026 ficava fixo no canto e cobria o último cartão
+   no tablet deitado; agora vem depois dos cartões, no meio */
 .pc-experimentar {
-  position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 50;
+  display: block;
+  margin: 0 auto 2rem;
   padding: 0.6rem 1rem;
   border: 2px solid var(--cor-primaria);
   border-radius: var(--raio-max);

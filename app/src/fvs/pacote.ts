@@ -66,6 +66,8 @@ export interface ElementoPacote {
   /** só ambiente: "nome" = recinto que as instalações acharam sem nome na prancha ("Recinto sem nome N", 26/11/2026);
    *  o nome é provisório, pendência para dar o nome */
   pendencia?: 'nome'
+  /** só recinto com nome dado no app (fvs_nomes_recinto, 28/11/2026): o nome que o programa tinha dado */
+  nome_do_programa?: string
   /** só ambiente: quadrado da grade de escavação da planta de fundação (item 1.2, 24/11/2026). Vale só a ficha de
    *  `fichas_da_grade` do pacote e fica fora do andamento dos ambientes */
   grade?: 'escavacao' | 'baldrame'

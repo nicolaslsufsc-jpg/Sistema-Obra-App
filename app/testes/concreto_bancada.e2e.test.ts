@@ -33,6 +33,8 @@ async function clicar(p: Page, texto: string | RegExp) {
 
 /** Ponto da planta (x, y em pixels da planta) → ponto da tela. Usa o mapa exposto na bancada. */
 async function naTela(p: Page, x: number, y: number): Promise<[number, number]> {
+  // o mapa pode ainda estar nascendo (máquina lenta): espera o Leaflet com a vista posta
+  await p.waitForFunction(() => !!(document.querySelector('.cc-mapa') as (HTMLElement & { __mapa?: any }) | null)?.__mapa?._loaded)
   return p.evaluate(
     ([px, py]: [number, number]) => {
       const caixa = document.querySelector('.cc-mapa') as HTMLElement & { __mapa: any }
@@ -63,6 +65,25 @@ async function tocarComCaneta(p: Page, cdp: any, x: number, y: number) {
   const q = await naTela(p, x, y)
   await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: q[0], y: q[1], button: 'left', buttons: 1, clickCount: 1, pointerType: 'pen' })
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: q[0], y: q[1], button: 'left', buttons: 0, clickCount: 1, pointerType: 'pen' })
+}
+
+/** Arrasto com um dedo (toque de verdade, pelo CDP), de um ponto da tela a outro. */
+/** Sessão do Chrome para o dedo e a caneta. SO_CPU_LENTA=4 deixa a máquina 4x mais lenta (como o CI). */
+async function sessaoCdp(contexto: any, p: Page) {
+  const cdp = await contexto.newCDPSession(p)
+  if (process.env.SO_CPU_LENTA) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SO_CPU_LENTA) })
+  return cdp
+}
+
+async function arrastarComDedo(cdp: any, de: [number, number], para: [number, number]) {
+  const ponto = ([x, y]: [number, number]) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: ponto(de) })
+  for (let k = 1; k <= 12; k++)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: ponto([de[0] + ((para[0] - de[0]) * k) / 12, de[1] + ((para[1] - de[1]) * k) / 12]) })
+  // o dedo para antes de subir: o Leaflet move o marcador no quadro seguinte e, ao soltar, descarta
+  // o movimento que ainda não foi desenhado (na máquina lenta, o último)
+  await cdp.send('Runtime.evaluate', { expression: 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
 async function tocarComDedo(p: Page, x: number, y: number) {
@@ -126,7 +147,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, 'Desenhar na planta')
     await p.locator('[data-testid=mapa] canvas.leaflet-zoom-animated').first().waitFor()
     await p.locator('[data-testid=chip-1]').click()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
 
     // fora do Android a tinta é um canvas comum: o de baixa latência deixava a planta preta no PC (16/11/2026)
     expect(await p.evaluate(() => (document.querySelector('canvas.cc-tinta') as HTMLCanvasElement).getContext('2d')!.getContextAttributes().desynchronized)).toBe(false)
@@ -246,7 +267,7 @@ suite('Concreto na bancada (Chrome)', () => {
     const trecho = p.getByTestId('trecho')
     await trecho.waitFor()
     expect(await trecho.locator('option').allInnerTexts()).toEqual(['Trecho 1', 'Trecho 2'])
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
 
     // trecho 1 tem P1..P10 (grade de 4 colunas): P9 é pilar da emenda
     await tracarComCaneta(p, cdp, laco(centroPilar(9, 4)))
@@ -296,7 +317,7 @@ suite('Concreto na bancada (Chrome)', () => {
     expect(await laje.getAttribute('aria-pressed')).toBe('false')
 
     // o pilar vem do desenho da caneta; a laje, do toque no botão
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     await tracarComCaneta(p, cdp, laco(centroPilar(1, 4)))
     await p.getByTestId('toast').filter({ hasText: 'peça entrou no caminhão 1' }).waitFor()
     await laje.tap()
@@ -414,7 +435,7 @@ suite('Concreto na bancada (Chrome)', () => {
     const laje = p.getByTestId('laje')
     await laje.waitFor()
     await p.getByTestId('caneta-vigas_laje').click()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     // retângulo em volta da V1 (entre P1 e P2 do trecho 1): pega os pilares de raspão, mas a
     // caneta das vigas e laje não conta pilar
     const emVoltaDaV1: Array<[number, number]> = [[130, 95], [430, 95], [430, 145], [130, 145], [130, 95]]
@@ -517,7 +538,7 @@ suite('Concreto na bancada (Chrome)', () => {
 
     // em volta da V1 com P1 e P2 inteiros (trecho 1: P1 em 120,120 e P2 em 440,120)
     await p.setViewportSize({ width: 1024, height: 768 })
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     const emVolta: Array<[number, number]> = [[85, 85], [475, 85], [475, 155], [85, 155], [85, 85]]
     const pecas = async (n: number) => {
       await p
@@ -574,7 +595,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, /^Salvar$/)
     await clicar(p, 'Desenhar onde foi')
     await p.getByTestId('laje').waitFor()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     const pecas = async (n: number) => {
       await p
         .waitForFunction((k: number) => document.querySelectorAll('[data-testid=pecas-caminhao] li').length === k, n, { timeout: 8000 })
@@ -782,11 +803,165 @@ suite('Concreto na bancada (Chrome)', () => {
     await contexto.close()
   }, 120_000)
 
+  // Pedido do Nicolas (28/11/2026): "botar figuras que a pessoa possa colocar, tipo quadrado, triângulo, bola".
+  it('figuras prontas: retângulo, triângulo e círculo pela caneta e pelo dedo; viram área comum (375 e 768x1024)', async () => {
+    const contexto = await navegador.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+    const p = await contexto.newPage()
+    const erros: string[] = []
+    p.on('pageerror', (e: Error) => erros.push(e.message))
+    p.on('dialog', (d: any) => d.accept())
+    await p.goto(url)
+    await clicar(p, /Pavimento em 2 trechos/)
+    await clicar(p, '+ Nova concretagem')
+    await p.getByLabel('Local').fill('Trecho 1 · figuras')
+    await p.getByLabel('fck (MPa)').fill('30')
+    await clicar(p, 'Salvar concretagem')
+    await clicar(p, '+ Caminhão')
+    await p.getByLabel('Nota fiscal').fill('880001')
+    await clicar(p, /^Salvar$/)
+    await clicar(p, 'Desenhar onde foi')
+    await p.getByTestId('laje').waitFor()
+    const cdp = await sessaoCdp(contexto, p)
+    const pecas = async (n: number) => {
+      await p
+        .waitForFunction((k: number) => document.querySelectorAll('[data-testid=pecas-caminhao] li').length === k, n, { timeout: 8000 })
+        .catch(() => undefined)
+      return (await pecasDoPainel(p)).sort()
+    }
+    // a alça é feita de novo quando o dedo solta: espera a nova aparecer
+    const centro = async (id: string): Promise<[number, number]> => {
+      for (let k = 0; k < 40; k++) {
+        const b = await p.getByTestId(id).boundingBox().catch(() => null)
+        if (b) return [b.x + b.width / 2, b.y + b.height / 2]
+        await p.waitForTimeout(50)
+      }
+      throw new Error(`alça ${id} não apareceu`)
+    }
+
+    await p.getByTestId('caneta-pilares').click()
+    await p.getByTestId('modo-figuras').click()
+    await p.getByTestId('barra-figuras').waitFor()
+    expect(await p.getByTestId('barra-retas').count()).toBe(0)
+
+    // retângulo com a caneta: arrastar de um canto ao outro em volta do P1
+    await tracarComCaneta(p, cdp, [[80, 80], [120, 120], [160, 160]])
+    await p.getByTestId('alca-mover').waitFor()
+    await capturar(p, 'figura_retangulo_768')
+    // as alças têm 44 px (o dedo pega fácil)
+    for (const a of ['mover', 'tamanho', 'girar']) {
+      const b = (await p.getByTestId(`alca-${a}`).boundingBox())!
+      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
+    }
+    await p.getByTestId('figura-salvar').click()
+    await p.getByTestId('toast').filter({ hasText: 'entrou no caminhão 1' }).waitFor()
+    expect(await pecas(1)).toEqual(['P1 100%'])
+    await expect.poll(() => p.getByTestId('alca-mover').count()).toBe(0)
+
+    // triângulo com a caneta em volta do P2, depois o dedo: move, gira e volta
+    await p.getByTestId('figura-triangulo').click()
+    // sem figura em ajuste, o toque no tipo põe uma no meio da tela; o ✕ tira
+    await p.getByTestId('alca-mover').waitFor()
+    await p.getByTestId('figura-cancelar').click()
+    await expect.poll(() => p.getByTestId('alca-mover').count()).toBe(0)
+    // a alça de girar fica acima da figura: traz o P2 para o meio, longe da barra, como o dedo faria
+    await p.evaluate(() => {
+      const m = (document.querySelector('.cc-mapa') as HTMLElement & { __mapa: any }).__mapa
+      m.setView([-160, 440], m.getZoom(), { animate: false })
+    })
+    await tracarComCaneta(p, cdp, [[360, 40], [440, 120], [520, 200]])
+    await p.getByTestId('alca-mover').waitFor()
+    const antes = await centro('alca-mover')
+    await arrastarComDedo(cdp, antes, [antes[0] + 60, antes[1] + 30])
+    await expect.poll(async () => (await centro('alca-mover')).map((v, i) => Math.round(v - antes[i]))).toEqual([60, 30])
+    // e volta para o lugar
+    await arrastarComDedo(cdp, await centro('alca-mover'), antes)
+    await expect.poll(async () => (await centro('alca-mover')).map((v, i) => Math.round(v - antes[i]))).toEqual([0, 0])
+    // girar: a alça de cima levada para a direita do centro = 90°; de volta para cima, 0°
+    const m = await centro('alca-mover')
+    await arrastarComDedo(cdp, await centro('alca-girar'), [m[0] + 120, m[1]])
+    await p.getByTestId('figura-graus').filter({ hasText: '90°' }).waitFor()
+    await capturar(p, 'figura_triangulo_girado_768')
+    await arrastarComDedo(cdp, await centro('alca-girar'), [m[0], m[1] - 120])
+    await expect.poll(() => p.getByTestId('figura-graus').count()).toBe(0)
+    await p.getByTestId('figura-salvar').click()
+    await p.getByTestId('toast').filter({ hasText: 'entrou no caminhão 1' }).waitFor()
+    const comP2 = await pecas(2)
+    expect(comP2[0]).toBe('P1 100%')
+    expect(comP2[1]).toMatch(/^P2 \d+%$/)
+
+    // círculo com a caneta em volta do P3; o tamanho pela alça do canto, com o dedo
+    await p.getByTestId('figura-circulo').click()
+    await p.getByTestId('figura-cancelar').click()
+    await p.evaluate(() => {
+      const m = (document.querySelector('.cc-mapa') as HTMLElement & { __mapa: any }).__mapa
+      m.setView([-160, 760], m.getZoom(), { animate: false })
+    })
+    await tracarComCaneta(p, cdp, [[730, 90], [760, 120], [790, 150]])
+    await p.getByTestId('alca-tamanho').waitFor()
+    const t0 = await centro('alca-tamanho')
+    const mm = await centro('alca-mover')
+    // canto oposto parado: o canto puxado para longe deixa a bola maior
+    await arrastarComDedo(cdp, t0, [t0[0] + 80, t0[1] + 80])
+    await expect.poll(async () => (await centro('alca-mover'))[0] > mm[0] + 10).toBe(true)
+    // e o dedo leva a bola, já maior, para cima do P3
+    await arrastarComDedo(cdp, await centro('alca-mover'), await naTela(p, 760, 120))
+    const alvoP3 = await naTela(p, 760, 120)
+    await expect.poll(async () => (await centro('alca-mover')).every((v, i) => Math.abs(v - alvoP3[i]) <= 2)).toBe(true)
+    await p.getByTestId('figura-salvar').click()
+    await p.getByTestId('toast').filter({ hasText: 'entrou no caminhão 1' }).waitFor()
+    expect(await pecas(3)).toEqual(['P1 100%', comP2[1], 'P3 100%'])
+    await p.getByText('3 áreas nesta planta').waitFor()
+
+    // a figura salva é área comum: Desfazer tira a última; a borracha apaga a do toque
+    await p.getByTestId('desfazer').click()
+    await p.getByTestId('toast').filter({ hasText: 'Última área apagada' }).waitFor()
+    expect(await pecas(2)).toEqual(['P1 100%', comP2[1]])
+    await p.getByTestId('modo-borracha').click()
+    expect(await p.getByTestId('barra-figuras').count()).toBe(0)
+    await tocarComCaneta(p, cdp, 120, 90)
+    await p.getByTestId('toast').filter({ hasText: 'Área apagada' }).waitFor()
+    expect(await pecas(1)).toEqual([comP2[1]])
+    await p.getByTestId('borracha-pronto').click()
+
+    // celular e tablet: a barra das figuras cabe numa linha, sem rolar de lado, sem cobrir o + e −
+    await p.getByTestId('modo-figuras').click()
+    await p.getByTestId('figura-retangulo').click()
+    await p.getByTestId('alca-mover').waitFor()
+    for (const [w, h] of [[375, 812], [768, 1024]]) {
+      await p.setViewportSize({ width: w, height: h })
+      // a tela se ajeita depois de mudar de tamanho (na máquina lenta, mais tarde): espera a medida certa
+      const medir = () => p.evaluate(() => {
+        const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+        const barra = caixa('[data-testid=barra-figuras]')
+        const zoom = caixa('.cc-zoom')
+        const botoes = [...document.querySelectorAll('[data-testid=barra-figuras] button')].map((b) => b.getBoundingClientRect())
+        const liga = caixa('[data-testid=modo-figuras]')
+        return {
+          rolaDeLado: document.documentElement.scrollWidth > window.innerWidth + 1,
+          cobreZoom: barra.right > zoom.left && barra.bottom > zoom.top && barra.top < zoom.bottom,
+          dentro: botoes.every((b) => b.left >= 0 && b.right <= window.innerWidth + 1 && b.height >= 44 && b.width >= 44),
+          umaLinha: Math.max(...botoes.map((b) => b.top)) - Math.min(...botoes.map((b) => b.top)) < 8,
+          liga: liga.right <= window.innerWidth + 1 && liga.height >= 40,
+        }
+      })
+      // com a fonte grande do aparelho, o "Salvar" pode descer para a 2ª linha no celular
+      const larga = !!process.env.SO_FONTE_LARGA && w < 700
+      await expect
+        .poll(medir, { message: `${w}px` })
+        .toEqual({ rolaDeLado: false, cobreZoom: false, dentro: true, umaLinha: larga ? expect.any(Boolean) : true, liga: true })
+      await capturar(p, `figuras_${w}${process.env.SO_FONTE_LARGA ? '_larga' : ''}`)
+      // o nome da caneta continua legível ao lado das ferramentas
+      if (w < 700) expect((await p.getByTestId('caneta-seletor').boundingBox())!.width).toBeGreaterThanOrEqual(80)
+    }
+    expect(erros).toEqual([])
+    await contexto.close()
+  }, 120_000)
+
   it('desenho unido em aparelho fraco: com a CPU 4x mais lenta, unir as áreas de um caminhão cabe num piscar', async () => {
     const contexto = await navegador.newContext({ viewport: { width: 768, height: 1024 } })
     const p = await contexto.newPage()
     await p.goto(url)
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
     const medir = (quantas: number, pontos: number) =>
       p.evaluate(
@@ -837,7 +1012,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, new RegExp(`${dd(ontem.getDate())}/${dd(ontem.getMonth() + 1)}/${ontem.getFullYear()}`))
     await clicar(p, 'Desenhar na planta')
     await p.getByTestId('mapa').waitFor()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     const pecas = async (n: number) =>
       p.waitForFunction((k: number) => document.querySelectorAll('[data-testid=pecas-caminhao] li').length === k, n, { timeout: 8000 })
     // caminhão 1: pilares P1 e P2 inteiros e parte do P3 (duas áreas separadas); caminhão 2: vigas e lajes
@@ -921,7 +1096,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, 'Desenhar onde foi')
     await p.getByTestId('laje').waitFor()
     await p.getByTestId('caneta-vigas_laje').click()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     await tracarComCaneta(p, cdp, [[130, 95], [430, 95], [430, 145], [130, 145], [130, 95]])
     await p.getByTestId('toast').filter({ hasText: 'também entrou' }).waitFor()
 
@@ -1033,7 +1208,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, /^Salvar$/)
     await clicar(p, 'Desenhar onde foi')
     await p.locator('[data-testid=mapa] canvas.leaflet-zoom-animated').first().waitFor()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     // laço menor que o padrão: nesta planta a viga começa colada no pilar (10 px, não 22)
     await tracarComCaneta(p, cdp, laco([150, 150], 30))
     await p.getByTestId('toast').filter({ hasText: 'peça entrou no caminhão 1' }).waitFor()
@@ -1722,7 +1897,7 @@ suite('Concreto na bancada (Chrome)', () => {
     await clicar(p, /^Salvar$/)
     await clicar(p, 'Desenhar onde foi')
     await p.getByTestId('caneta-vigas_laje').click()
-    const cdp = await contexto.newCDPSession(p)
+    const cdp = await sessaoCdp(contexto, p)
     // antes de desenhar: nada de laje
     expect(await p.getByTestId('laje-desenhada').count()).toBe(0)
     await tracarComCaneta(p, cdp, [[130, 95], [430, 95], [430, 145], [130, 145], [130, 95]])
@@ -1868,7 +2043,7 @@ suite('Concreto na bancada (Chrome)', () => {
       await expect.poll(zoom).toBe(z0 + 1)
       await p.waitForTimeout(400)
       // com a caneta escolhida, a ponta da caneta no + amplia e não começa um traço
-      const cdp = await contexto.newCDPSession(p)
+      const cdp = await sessaoCdp(contexto, p)
       const r = await mais.boundingBox()
       for (const type of ['mousePressed', 'mouseReleased'])
         await cdp.send('Input.dispatchMouseEvent', { type, x: r.x + r.width / 2, y: r.y + r.height / 2, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1, pointerType: 'pen' })

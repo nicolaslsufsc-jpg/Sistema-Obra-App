@@ -18,7 +18,9 @@ import { listarParaLancar, type LinhaDeLancamento } from './lancamento'
 import { linhasDaSituacao, type LinhaDaSituacao } from './planilha'
 import { listarReprovacoes, type Reprovacao } from './reprovacoes'
 import { cadeiaDeRevisoes, type RevisaoAnterior } from './revisoes'
-import { TABELAS_FVS } from './tabelas'
+import { NOMES_RECINTO_LIGADO, TABELAS_FVS } from './tabelas'
+import { ehNomeProvisorio, linhaDeVoltar, linhaDoNome, nomesVigentes, pecasComNomes, type LinhaDeNomeDeRecinto, type NomeDeRecinto } from './nomes_recinto'
+import { lembrarNomesDados } from './comodos'
 import { refazerToques } from './toques'
 import { regrasVigentes, type RegrasFvs } from './regras'
 import { redesenhosVigentes, type LinhaDeRedesenho, type Redesenho } from './redesenhos'
@@ -102,6 +104,8 @@ export interface DadosFvs {
   regras: RegrasFvs
   /** pilares e vigas redesenhados à mão, por peça e trecho (chaveDoRedesenho; fvs_redesenhos, 23/11) */
   redesenhos: Map<string, Redesenho>
+  /** nomes de recinto dados no app, por recinto (fvs_nomes_recinto, 28/11); vazio com NOMES_RECINTO_LIGADO desligado */
+  nomesDeRecinto?: Map<string, NomeDeRecinto>
   /** tratativas de NC por registro NC (evento_nc_id; fvs_tratativas, 25/11). Vale a mais nova da rodada. */
   tratativasDe?: Map<string, Tratativa[]>
   /**
@@ -395,7 +399,7 @@ async function rastreioDasLajes(obraId: string, areas: readonly AreaDeLajeFvs[],
 /** Lê tudo da FVS da obra (o que já foi baixado + o que foi registrado aqui). */
 export async function carregar(obraId: string): Promise<DadosFvs> {
   // tudo de uma vez, inclusive os caminhões do Concreto (antes vinham depois, somando o tempo ao abrir)
-  const [pav, set, elem, arqs, fic, pla, evs, fot, fcs, ars, nomes, lancados, regras, locs, caminhoes, reds, trats] = await Promise.all([
+  const [pav, set, elem, arqs, fic, pla, evs, fot, fcs, ars, nomes, lancados, regras, locs, caminhoes, reds, trats, nomesRec] = await Promise.all([
     sincronizador.linhas('pavimentos', obraId),
     sincronizador.linhas('setores', obraId),
     sincronizador.linhas('elementos', obraId),
@@ -414,7 +418,14 @@ export async function carregar(obraId: string): Promise<DadosFvs> {
     caminhoesDasPecas(obraId).catch(() => new Map<string, CaminhaoDaPeca[]>()),
     sincronizador.linhas('fvs_redesenhos', obraId),
     sincronizador.linhas('fvs_tratativas', obraId),
+    // nome de recinto dado no app (28/11): desligado, nem se lê (a tabela não está na sincronização)
+    NOMES_RECINTO_LIGADO ? sincronizador.linhas('fvs_nomes_recinto', obraId) : Promise.resolve([]),
   ])
+  const nomesDeRecinto = nomesVigentes(nomesRec as unknown as LinhaDeNomeDeRecinto[])
+  // as listas (busca, planilha, reprovações) mostram o nome dado pelo cômodo do recinto (comodos.ts)
+  // (pacote antigo, com "Recinto sem nome N" no nome: o nome dado entra no lugar do nome, em pecasComNomes)
+  const provisorios = new Set(elem.filter((e) => e.tipo === 'A' && ehNomeProvisorio(String(e.nome))).map((e) => e.id))
+  lembrarNomesDados(new Map([...nomesDeRecinto].filter(([id]) => !provisorios.has(id)).map(([id, n]) => [id, n.nome])))
   const setor = new Map(set.map((s) => [s.id, { nome: String(s.nome_projeto), disciplina: String(s.disciplina ?? 'estrutura') }]))
   const arquivo = new Map(arqs.map((a) => [a.id, { id: a.id, caminho: String(a.caminho), hash: String(a.hash), tamanho: Number(a.tamanho) }]))
   const substituidas = new Set(pla.map((p) => p.substitui_id as string | null).filter(Boolean) as string[])
@@ -462,13 +473,14 @@ export async function carregar(obraId: string): Promise<DadosFvs> {
   // desde 24/11 (planta de estacas: as estacas da locação dentro dos blocos)
   const comBlocos = new Set(plantas.filter(ehDeFundacao).map((p) => p.pavimento_id))
   const daFvs = (e: Linha) => TIPOS_DA_FVS.has(String(e.tipo)) && ((e.tipo !== 'K' && e.tipo !== 'S') || comBlocos.has(String(e.pavimento_id)))
-  const pecas: Peca[] = elem.filter((e) => e.exemplo !== true && daFvs(e)).map((e) => ({
+  // recinto de pacote antigo ("Recinto sem nome N") com nome dado no app: o nome entra no lugar (pecasComNomes)
+  const pecas: Peca[] = pecasComNomes(elem.filter((e) => e.exemplo !== true && daFvs(e)).map((e) => ({
     id: e.id,
     pavimento_id: String(e.pavimento_id),
     tipo: String(e.tipo),
     nome: String(e.nome),
     secao: (e.secao as string | null) ?? null,
-  }))
+  })), nomesDeRecinto)
   const areas = areasVigentes(ars as unknown as LinhaDeArea[])
   // laje: quanto da área da FVS as áreas dos caminhões cobrem (sem Concreto na obra, nada)
   const lajes = await rastreioDasLajes(obraId, areas, pla).catch(() => new Map<string, RastreioDaLaje>())
@@ -522,6 +534,7 @@ export async function carregar(obraId: string): Promise<DadosFvs> {
     servidorMaisNovo,
     regras: regrasVigentes(regras),
     redesenhos: redesenhosVigentes(reds as unknown as LinhaDeRedesenho[]),
+    nomesDeRecinto,
     tratativasDe: agruparTratativas(trats),
   }
 }
@@ -976,6 +989,21 @@ export async function voltarAoOriginal(c: Contexto, r: Pick<Redesenho, 'id' | 'e
     substitui_id: r.id,
     cancelado: true,
   })
+}
+
+/**
+ * Nome de recinto dado no app (28/11): linha nova em fvs_nomes_recinto, apontando para o nome que valia.
+ * Funciona sem internet. Só com NOMES_RECINTO_LIGADO (a tela nem mostra o botão sem ele).
+ */
+export async function darNomeAoRecinto(c: Contexto, dados: { elementoId: string; nome: string; atual?: Pick<NomeDeRecinto, 'id'> }): Promise<Linha> {
+  if (!NOMES_RECINTO_LIGADO) throw new Error('Nome de recinto no app ainda não está ligado neste servidor.')
+  return sincronizador.registrar('fvs_nomes_recinto', c.obraId, c.usuarioId, linhaDoNome(dados.elementoId, dados.nome, dados.atual))
+}
+
+/** Voltar ao nome do programa: linha nova cancelando o nome que valia. */
+export async function voltarAoNomeDoPrograma(c: Contexto, n: Pick<NomeDeRecinto, 'id' | 'elemento_id'>): Promise<Linha> {
+  if (!NOMES_RECINTO_LIGADO) throw new Error('Nome de recinto no app ainda não está ligado neste servidor.')
+  return sincronizador.registrar('fvs_nomes_recinto', c.obraId, c.usuarioId, linhaDeVoltar(n))
 }
 
 /** Foto de uma não conformidade: guarda no aparelho e liga ao registro. */

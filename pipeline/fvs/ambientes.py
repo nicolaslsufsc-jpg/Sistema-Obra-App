@@ -690,6 +690,11 @@ def ler_ambientes_novos(caminho: str, ja: set[str]) -> list[dict]:
     except (OSError, ValueError) as e:
         raise ErroAmbientes(f"ambientes_novos: não consegui ler {caminho} ({e})") from e
     repetidos = sorted({a.get("nome") for a in lista} & ja)
+    com_espaco = sorted(a["nome"] for a in lista if a.get("nome") and re.search(r"\s", a["nome"]))
+    if com_espaco:
+        # o banco não aceita espaço no nome do elemento (check do núcleo): arquivo de antes de 28/11, gere de novo
+        raise ErroAmbientes(f"ambientes_novos: nome com espaço não entra no servidor: {', '.join(com_espaco)}"
+                            " (gere de novo as instalações com --so-gerar: o recinto agora se chama RC-01...)")
     if repetidos:
         raise ErroAmbientes(f"ambientes_novos: nomes que a planta já tem: {', '.join(repetidos)}")
     pecas = []

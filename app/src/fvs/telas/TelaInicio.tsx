@@ -10,7 +10,7 @@ import { contagemDoEscoramento, listaDoEscoramento } from '../escoramento'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { resumoDasAreas } from '../areas'
-import { baixarPlanta, ehDeAmbientes, ehDeArmadura, ehDeFuracao, ehDeVedacao, paraLancarDaObra, partesDoPilar, quemMarcou, registroNaFrente, relogioAntesDoPacote, relogioAtrasado, reprovacoesDaObra, situacaoDaObra, type DadosFvs, type Planta } from '../dados'
+import { baixarPlanta, escalaDaArea, ehDeAmbientes, ehDeArmadura, ehDeFuracao, ehDeVedacao, paraLancarDaObra, partesDoPilar, quemMarcou, registroNaFrente, relogioAntesDoPacote, relogioAtrasado, reprovacoesDaObra, situacaoDaObra, type DadosFvs, type Planta } from '../dados'
 import { dataHoraCompleta, hojeNoAparelho, mb } from '../formato'
 import { baixarTexto, planilhaDaSituacao } from '../planilha'
 import { abrirPacoteOuAnterior, limparPacotes, pacotesJaLidos, pacotesNoAparelho, removerPacotes, grupoDoAmbienteGuardado, semFichasGuardado, semTipoGuardado, soDetalheGuardado, daGradeGuardado, fichaDeGradeGuardada, textoDoErroDeDownload } from '../pacote'
@@ -308,7 +308,8 @@ export function TelaInicio({ ctx, aviso, nivel }: { ctx: ContextoFvs; aviso: str
             ra: resumoDosAmbientes(locais.filter((l) => !daGradeGuardado(l.id)), dados.fichas.filter((f) => !fichaDeGradeGuardada(f.codigo)), eventosDe, (id, codigo) => !semTipoGuardado(id) && !semFichasGuardado(id)?.includes(codigo)),
             rm: resumoDaEstrutura(locais, dados.fichas, eventosDe, campo, 'M'),
             rk: resumoDaEstrutura(locais, dados.fichas, eventosDe, campo, 'K'),
-            lajes: resumoDasAreas(dados.areasDe.get(pv.id) ?? [], campo.ficha, eventosDe, undefined, (id) => campo.concretada(id, 'L')),
+            // escala da planta em que a área foi desenhada (sem ela, 1:50): a mesma conta da planta
+            lajes: resumoDasAreas(dados.areasDe.get(pv.id) ?? [], campo.ficha, eventosDe, (plantaId) => escalaDaArea(dados, plantaId), (id) => campo.concretada(id, 'L')),
           },
         ] as const
       }),

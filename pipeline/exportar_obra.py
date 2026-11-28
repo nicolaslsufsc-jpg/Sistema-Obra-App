@@ -455,6 +455,7 @@ TABELAS_FORA_DA_SINCRONIZACAO = [
     "public.fvs_tratativas",
     "public.projetos_formularios",
     "public.recebimento_usos",
+    "public.fvs_nomes_recinto",
 ]
 # Colunas que apontam para uma pessoa (perfis): a conta tem de voltar junto.
 COLUNAS_DE_PESSOA = ("usuario_id", "pedido_por")

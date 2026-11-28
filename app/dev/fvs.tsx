@@ -506,6 +506,13 @@ async function pacoteDeAmbientesDeTeste(): Promise<{ manifest: Manifest; bin: Bl
     ambiente('Recinto sem nome 1', 'Área comum', 1000, 1000, 200, 200)
     elementos[uuid('e2000000', n)].pendencia = 'nome'
   }
+  if (params.get('recintos')) {
+    // ?recintos=1 (28/11/2026, formato novo das instalações): o recinto tem o código estável "RC-nn" no nome e o nome
+    // que o programa deu no cômodo; sem nome, a pendência e nenhum cômodo
+    ambiente('RC-01', 'Área comum', 1250, 1000, 200, 200)
+    elementos[uuid('e2000000', n)].pendencia = 'nome'
+    ambiente('RC-02', 'Área comum', 1500, 1000, 200, 200, 'Escada 2')
+  }
   if (params.get('esquadrias')) {
     // ?esquadrias=1: portas e janelas do apto 101, como o pipeline faz (pipeline/fvs/esquadrias.py): a porta
     // entre dois cômodos fica nos dois, um ponto de cada lado da parede; a janela, só do lado de dentro

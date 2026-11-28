@@ -672,8 +672,9 @@ textarea {
   gap: 0.3rem;
 }
 .cc-retas.cc-figuras .principal {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
+  /* com a fonte Archivo (marca VIGA), 0.75rem já fazia o Salvar descer de linha em 375 px */
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
 }
 .cc-retas .cc-figura-tipo.on {
   border-color: var(--texto);

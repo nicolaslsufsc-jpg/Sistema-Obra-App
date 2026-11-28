@@ -17,6 +17,12 @@ describe('nome do cômodo do ambiente', () => {
     expect(casaComodo({ grupo: 'Apto 303' }, '303')).toBe(0)
     expect(textoDoComodo({ grupo: 'Apto 303' })).toBeUndefined()
     expect(casaComodo({ comodo: 'Suíte 01', grupo: 'Apto 303' }, 'suite 01 303')).toBe(2)
+    // recinto das instalações (RC-nn, 28/11/2026): na área comum, acha só pelo nome
+    const recinto = { nome: 'RC-02', comodo: 'Casa de bombas', grupo: 'Área comum' }
+    expect(casaComodo(recinto, 'casa de bombas')).toBe(2)
+    expect(casaComodo(recinto, 'casa')).toBe(1)
+    expect(casaComodo(recinto, 'ca')).toBe(0)
+    expect(casaComodo({ ...recinto, nome: 'AC-01' }, 'casa de bombas')).toBe(0) // ambiente comum segue a regra do apartamento
   })
 
   it('as listas mostram "303-03 · Living" e só o número quando não há nome', () => {

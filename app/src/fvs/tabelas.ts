@@ -20,3 +20,14 @@ export const TABELAS_FVS_REDESENHOS = ['fvs_redesenhos'] as const
  * 25/11/2026). Bloco à parte, no fim: num servidor sem a migração, só esta tabela dá erro e as outras continuam chegando.
  */
 export const TABELAS_FVS_TRATATIVAS = ['fvs_tratativas'] as const
+
+/**
+ * Liga o nome de recinto dado no app (migração 20261128120000_fvs_nomes_recinto.sql, 28/11/2026). O único
+ * lugar que decide: desligado, a função some inteira (nem o bloco na sincronização nem o botão), para nenhum
+ * nome ficar só no aparelho sem subir. Hoje só o build de testes liga (VITE_TESTE_MODULOS_FORA_DO_MENU=1,
+ * servidor de testes com a migração). Quando a migração entrar no oficial, vira `true` fixo (esta linha).
+ */
+export const NOMES_RECINTO_LIGADO: boolean = import.meta.env.VITE_TESTE_MODULOS_FORA_DO_MENU === '1'
+
+/** Nome de recinto dado no app. Bloco à parte, no fim: num servidor sem a migração, só ele dá erro. */
+export const TABELAS_FVS_NOMES_RECINTO = ['fvs_nomes_recinto'] as const

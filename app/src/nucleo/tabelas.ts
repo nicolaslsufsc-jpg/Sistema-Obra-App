@@ -6,7 +6,7 @@
 import { TABELAS_NUCLEO } from '../config'
 import { TABELAS_CONCRETO } from '../concreto/tabelas'
 import { TABELAS_DOCUMENTOS } from '../documentos/tabelas'
-import { TABELAS_FVS, TABELAS_FVS_HISTORICO, TABELAS_FVS_REDESENHOS, TABELAS_FVS_TRATATIVAS } from '../fvs/tabelas'
+import { TABELAS_FVS, TABELAS_FVS_HISTORICO, TABELAS_FVS_NOMES_RECINTO, TABELAS_FVS_REDESENHOS, TABELAS_FVS_TRATATIVAS, NOMES_RECINTO_LIGADO } from '../fvs/tabelas'
 import { TABELAS_PROJETOS, TABELAS_PROJETOS_DISTRIBUICAO, TABELAS_PROJETOS_FORMULARIOS } from '../projetos/tabelas'
 import { TABELAS_RELATORIOS } from '../relatorios/tabelas'
 
@@ -39,6 +39,8 @@ export const TABELAS_SINCRONIZADAS: readonly string[] = [
   ...TABELAS_FVS_REDESENHOS,
   ...TABELAS_PROJETOS_FORMULARIOS,
   ...TABELAS_FVS_TRATATIVAS,
+  // nome de recinto dado no app (28/11/2026): só onde a migração existe (NOMES_RECINTO_LIGADO)
+  ...(NOMES_RECINTO_LIGADO ? TABELAS_FVS_NOMES_RECINTO : []),
 ]
 
 /**
@@ -64,4 +66,6 @@ export const BLOCOS_SINCRONIZADOS: readonly (readonly string[])[] = [
   TABELAS_PROJETOS_FORMULARIOS,
   // tratativa de NC da FVS (25/11/2026): só esta tabela para num servidor sem a migração
   TABELAS_FVS_TRATATIVAS,
+  // nome de recinto dado no app (28/11/2026): só onde a migração existe (NOMES_RECINTO_LIGADO)
+  ...(NOMES_RECINTO_LIGADO ? [TABELAS_FVS_NOMES_RECINTO] : []),
 ]

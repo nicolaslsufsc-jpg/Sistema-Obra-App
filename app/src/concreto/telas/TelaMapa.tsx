@@ -638,7 +638,12 @@ export function TelaMapa({ ctx, pavimentoId, concretagemRaiz, caminhaoRaiz, plan
         const novas = alcas(f, folga, afastar)
         for (const outra of Object.keys(marcadores) as Alca[]) if (outra !== nome) marcadores[outra].setLatLng(ll(novas[outra]))
       })
-      mk.on('dragend', () => trocarFigura(f))
+      mk.on('dragend', () => {
+        // a alça solta fica onde o dedo parou até a tela redesenhar; põe já no lugar dela
+        // (a de girar volta para cima da figura), para o próximo toque achar a alça onde ela aparece
+        mk.setLatLng(ll(alcas(f, folga, afastar)[nome]))
+        trocarFigura(f)
+      })
       marcadores[nome] = mk
     }
   }, [figura, modoFigura, planta, camSel, zoomAgora])

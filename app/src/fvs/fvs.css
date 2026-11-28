@@ -2674,3 +2674,13 @@ header.so-cabecalho.fv-topo-inicio {
     max-width: 330px;
   }
 }
+
+/* Nome do recinto dado no app (28/11/2026): o campo ocupa a largura do painel; 16 px para o celular não dar zoom */
+.fv-recinto-campo label { display: block; font-weight: 600; }
+.fv-recinto-campo input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; margin-top: 4px; }
+.fv-recinto .fv-nc-acoes { margin-top: 8px; }
+/* Nome comprido no topo do painel (28/11/2026: recinto com nome dado no app, "Recinto sem nome 1" em 375 com
+   fonte larga): o nome tomava a linha inteira e a informação ao lado ficava com uma letra de largura. O nome
+   fica com até 60% e quebra; a informação, com o resto */
+.fv-cab > .fv-nm { max-width: 60%; overflow-wrap: anywhere; }
+.fv-cab > .fv-inf { flex-basis: 30%; }

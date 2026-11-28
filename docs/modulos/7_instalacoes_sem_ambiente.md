@@ -111,7 +111,7 @@ Na obra piloto (conferido no PC, sem publicar): nenhum recinto ficou como pendê
 1. Ponto de instalação sem ambiente vai para o item da laje do pavimento, em todas as disciplinas.
 2. O SPDA de fachada segue a mesma regra.
 3. Ficha por casa: o ambiente do ponto é a casa, e a FVS de instalação da casa junta os pontos dela.
-4. "Recinto sem nome N" é provisório: a tela deixa o Nicolas editar o nome.
+4. "Recinto sem nome N" é provisório: a tela deixa o Nicolas editar o nome. Feito em 28/11 (tabela `fvs_nomes_recinto`; ver [1_fvs.md](1_fvs.md), "Nome do recinto").
 5. O pacote não muda: o ponto tem "ambiente" = id do elemento A, ou não tem o campo.
 
 ## O que entrou no app (26/11/2026, FVS-AMB)

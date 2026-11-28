@@ -68,9 +68,20 @@ o nome". `instalacoes.nomear_recintos` tenta, nesta ordem, e anota de onde veio 
 5. **`pontos`**: pelo que tem dentro. Com quadro elétrico, "Sala de quadros"; com 70% ou mais dos pontos de uma
    disciplina, "Área técnica de água", "Área técnica de esgoto", "Área técnica elétrica", "Área de prevenção de
    incêndio" ou "Área do SPDA".
-6. Nada disso: **"Recinto sem nome N"**, com `"pendencia": "nome"`.
+6. Nada disso: **"Recinto sem nome N"**, com `"pendencia": "nome"` (no pacote, o elemento "RC-xx" sem cômodo).
 
-Nome repetido ganha " 2", " 3". Nome igual ao de um ambiente que já existe ganha " (recinto)".
+Nome repetido ganha " 2", " 3". (Até 28/11, nome igual ao de um ambiente ganhava " (recinto)"; com o código "RC-xx" isso não precisa mais.)
+
+**Código e tipo de cômodo do recinto (28/11/2026):** dois achados no mesmo dia. Na tela do mezanino, o recinto
+que ganhou nome vinha sem `"comodo"`, e o app dizia "sem tipo de cômodo, nenhuma ficha se marca aqui". Na
+publicação, o banco recusou "Escada 2": o nome do elemento não pode ter espaço (check do núcleo, "V46" e não
+"V 46"); nada subiu. Agora o elemento do recinto se chama **"RC-01", "RC-02"...** (como o "AC-01"), e o nome que o
+programa achou vai no **cômodo** (no app, "01 Escada 2", como "01 Infra"). O tipo sai do cômodo sem o número
+("Escada 2" → "Escada"); tipo que a tabela de fichas por cômodo não tem: todas as fichas valem nele, como nas casas.
+O recinto sem nome fica sem cômodo e com `"pendencia": "nome"` até o Nicolas dar o nome. O `ambientes_novos.json`
+de antes, com espaço no nome, dá erro claro: gere de novo as instalações (`--so-gerar`). Decisão mais simples,
+anotada: "Anexo de Infra" é um tipo próprio, não herda as fichas do "Infra"; se o Nicolas quiser, basta pôr o tipo na
+tabela de fichas por cômodo da obra (dado, sem código).
 
 Decisões desta noite, sem pergunta (anotadas): os nomes dos passos 3 a 5 são palpite do programa, mas **não**
 ficam como pendência (o pedido foi pendência só no que ele não consegue); quem quiser conferir olha o `nome_por`.

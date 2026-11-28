@@ -76,6 +76,72 @@ Status em 21/11/2026: o menu refeito pelas heurísticas (#38) e a faixa "Instale
   - campo de arquivo: `telas/BotaoArquivo.tsx`, um botão "Importar planilha (.xlsx)" (ou "Importar lista (.csv)", "Importar foto", "Importar arquivo") com o nome do arquivo ao lado. Usado na planilha do Concreto, nos três arquivos do painel do Projetos, na foto da entrega e no cadastro do Documentos. Os campos que já ficavam escondidos atrás de um botão não mudaram;
   - ícones: `telas/icones.tsx` é o conjunto único, com traço de 1,75 px. Os de ação (`<Icone id="avancar" />`, "abrir", "fora", "feito", "mais"...) entraram no lugar de "▾", "▸", "↗", "✓" e "›" escritos como texto no Projetos e no mapa do Concreto. A seta "‹" do voltar continua como texto, igual em todas as telas;
   - prints em `guia_fechar_2026-11-23`.
+- **Marca VIGA no menu (28/11, branch `front/identidade-viga`, PDF de um designer amigo do Nicolas):**
+  - nome do app: "VIGA" (Verificação, Inspeção e Gestão de Atividades) no manifesto, no título da aba e na cor da barra do Android;
+  - logo e ícones tirados do PDF como vetor (pymupdf), sem redesenhar, em arquivos próprios: `public/marca/*.svg` (carregados por `telas/marca.tsx`) e `public/icone*.{svg,png}` + `apple-touch-icon.png` (o perfil de viga no quadrado azul-noite; o "maskable" com o desenho na zona segura);
+  - cores do PDF como variáveis `--viga-*` no topo de `tema.css` (azul #183951, noite #14222f, bege #e2d9c6, creme #f7f0e1, amarelo #e8a317, marrons do "em breve", faces de aço do logo);
+  - fonte: Archivo (500, 700 e 900), licença SIL Open Font License 1.1, embutida pelo pacote `@fontsource/archivo` (funciona sem internet; só os .woff2 do latim vão para o cache). Por enquanto só no menu (`--fonte-viga`, `--fonte-app`);
+  - menu (`telas/menu_viga.css`): barra azul com o logo, a obra ("OBRA" + nome + seta, abre o menu da obra), "Sincronizar agora" (com conta), "Instalar" amarelo e o tema; "MÓDULO DA OBRA", "O que vamos conferir hoje?" (tablet e PC) e cartões brancos com o ícone no quadrado azul. PC (1100 px ou mais): 3 colunas, medidas do PDF (tela de 1920 px). Tablet em pé: 2 colunas. Celular: uma coluna, a obra numa caixa escura, ">" à direita;
+  - o "Mapa do canteiro" e os selos "beta" continuam; o cartão "Medição · em breve" entrou só como cartão desativado (sem tela, fora de `modulos.ts`);
+  - tema escuro é proposta (o PDF só mostra o claro): fundo noite, cartões azuis, texto creme, a barra e o amarelo iguais;
+  - `sem_dados_de_obra.ts` passou a aceitar os arquivos da fonte Archivo no site;
+  - prints em `viga_2026-11-28` (375, tablet em pé, tablet deitado e PC de 1920, nos dois temas).
+
+## Guia de estilo VIGA (28/11/2026)
+
+Decisão do Nicolas (28/11), pelo Professor: "a parte da logo vai ser essa. A gente vai só fazer uma modificação depois, mas mantém essa. A parte do design do aplicativo vai ser a ideia do design seguindo essa. Esquema de cores, como funciona, isso aí vai ficar no formato ali". O PDF do designer é a referência de estilo do app inteiro. Onde `docs/DESIGN.md` discordar, vale este guia.
+
+### No app inteiro (segunda rodada, 28/11/2026)
+O Nicolas respondeu "sim" às 5 dúvidas da primeira rodada. Por isso, valem no app inteiro, pelos tokens globais, sem editar nenhum arquivo de módulo:
+- **Fonte:** Archivo (`--fonte-app` em `style.css`).
+- **Fundo:** bege no claro e noite no escuro (`--fundo` = `--viga-fundo`).
+- **Textos:** cinza, verde, vermelho, azul e marrons de texto do tema claro um pouco mais escuros, para dar 4,5:1 no bege.
+- **Nome:** "Sistema Obra" virou VIGA no que o usuário lê, com o logo como título nas telas de entrar e de preparar a obra, o título da aba da Nova obra e o rodapé do PDF.
+- **"Experimentar a versão PC":** saiu do canto (cobria o último cartão) e foi para o fim do menu.
+- **"Instale o app":** o "?" fica na mesma linha do texto.
+
+### Logo e ícone
+- Arquivos próprios, para trocar sem mexer em tela: `app/public/marca/logo.svg` (fundo escuro, usado na barra nos dois temas), `logo-fundo-claro.svg` (ainda sem uso), `modulo-<id>.svg` (ícones dos módulos) e `modulo-medicao.svg`. Quem carrega é `app/src/telas/marca.tsx`.
+- Ícone do app: `app/public/icone.svg` (favicon), `icone-192.png`, `icone-512.png`, `icone-maskable-512.png` (desenho na zona segura de 80 %) e `apple-touch-icon.png`. Fundo azul-noite #14222f, cantos de 22 em 218 (como no PDF).
+- O ajuste do logo que o Nicolas vai fazer: trocar os `.svg` de `public/marca/` e gerar de novo os `icone*` (mesmos nomes).
+
+### Cores (variáveis em `app/src/tema.css`)
+| Uso | Código | Variável |
+| --- | --- | --- |
+| Barra do topo, quadrado dos ícones, títulos e texto dos cartões | #183951 | `--viga-azul` (= `--cor-marinho`) |
+| Caixa da obra no celular, fundo do ícone do app, fundo no tema escuro | #14222f | `--viga-noite` |
+| Fundo do menu | #e2d9c6 | `--viga-bege` (= `--cor-areia`) |
+| Letras do logo, texto sobre o azul | #f7f0e1 | `--viga-creme` (= `--cor-creme`) |
+| Destaque: botão principal da barra ("Instalar"), rótulo "MÓDULO DA OBRA", detalhe dos ícones | #e8a317 | `--viga-amarelo` (= `--cor-amarelo`) |
+| Cartão "em breve": nome e régua / texto / quadrado / selo | #5e5440 / #827867 / #e9dfc8 / #efe8da | `--viga-marrom`, `--viga-marrom-claro`, `--viga-bege-escuro`, `--viga-borda-selo` |
+| Cartões | #ffffff | `--viga-cartao` |
+
+**Texto no bege, ajuste ao PDF (contraste mínimo de 4,5:1, regra do app no sol):** o amarelo #e8a317 como texto no bege dá 1,5:1. No tema claro, o rótulo "MÓDULO DA OBRA" usa o mesmo tom escurecido, #7a5200 (`--viga-rotulo-texto`, 4,9:1); o amarelo puro fica nos botões, nos ícones e no tema escuro. O texto do "em breve" (#827867 do PDF, 3,1:1) usa o marrom #5e5440 (`--viga-futuro-texto`). No escuro, o "em breve" clareia (#c9bfa9 e #b3a88f).
+
+As cores de status (liberado, pendente, NC, sem dado) não mudaram: o PDF não mostra status.
+
+### Fonte
+- Archivo (licença SIL Open Font License 1.1: pode embutir no app), pacote `@fontsource/archivo`, pesos 500 (texto), 700 (botões e rótulos) e 900 (títulos e nomes dos cartões). Vai junto com o app, sem internet. Variáveis `--fonte-viga` e `--fonte-app`.
+- O logo usa outra fonte (Poppins), mas já vem desenhado no SVG: não precisa da fonte.
+
+### Componentes (medidas do PDF, numa tela de 1920 px)
+- **Barra do topo:** azul, 156 px de altura no PC; logo com 48 px de altura; a obra em duas linhas ("OBRA" e o nome, 25 px, peso 500, creme) com a seta para baixo; à direita "Sincronizar agora" (contorno bege de 2 px), "Instalar" (amarelo, texto azul, peso 700) e o tema (contorno bege, lua em contorno). Botões com 54 px de altura e cantos de 12 px. No celular: logo e botões na 1ª linha, a obra numa caixa azul-noite de cantos 22 px, "Sincronizar agora" embaixo à direita.
+- **Rótulo e título:** "MÓDULO DA OBRA" em amarelo, 32 px, peso 700, maiúsculas; título em azul, 50 px, peso 900. No celular só o rótulo.
+- **Cartão:** branco, cantos de 12 px, sem sombra; ícone num quadrado azul de 78 px com cantos de 13,6 px; nome em 40 px peso 900; descrição em 15 px peso 500; "Abrir →" embaixo à direita (no celular, só ">" à direita). PC: 3 colunas, 73 px entre colunas e 37 px entre linhas. Tablet em pé: 2 colunas. Celular: 1 coluna.
+- **Cartão desativado ("em breve"):** sem fundo, contorno branco de 2 px, texto marrom e selo "EM BREVE" em contorno.
+- **Botões:** principal amarelo com texto azul; secundário em contorno. Cantos de 12 px.
+- **Tema escuro (proposta, o PDF só mostra o claro):** fundo azul-noite, cartões azuis, texto creme, quadrado do ícone azul-noite; a barra e o amarelo iguais.
+
+### O que cada módulo precisa trocar para seguir o estilo (pelo chat dono; esta rodada não mexeu nos arquivos deles)
+- **Todos:** fonte Archivo (`font-family: var(--fonte-app)` no módulo); fundo bege nas listas; cartões e seções brancos com cantos de 12 px (hoje 4 px e borda); botão principal amarelo com texto azul (hoje azul com texto creme) e secundário em contorno; o cabeçalho de cada tela passa a ser a barra azul (proposta abaixo).
+- **FVS** (`fvs.css`, `TelaInicio`, `TelaPlanta`): a lista de pavimentos vira cartões brancos; o topo da planta vira barra azul com a seta e o título creme; botões da planta no estilo novo. As cores da planta (cinza, laranja, azul, verde, vermelho) ficam como estão.
+- **Concreto** (`concreto.css`, `TelaInicio`, `TelaMapa`): as seções (`.cartao`) com cantos de 12 px no fundo bege; o topo do mapa vira barra azul; as tabelas seguem como estão (o guia de tabela continua).
+- **Projetos** (`projetos.css`, `baseComum.tsx`): as abas do painel (aba selecionada em bege, texto azul), os selos e os cartões do painel; botões.
+- **Documentos** (`documentos.css`, `Topo` de `relatorios/telas/comum`): os chips de situação e os botões; o topo vira o cabeçalho comum.
+- **IFC** (`ifc.css`): os botões próprios (`.ifc-botao`) e os painéis por cima do modelo, com cantos de 12 px.
+- **Mapa do canteiro** (`canteiro.css`): botões e painéis; ganhar um ícone desenhado no estilo dos outros (o PDF não tem).
+- **Nova obra** (`nova_obra.css`): abas dos passos e botões.
+- **Casca que falta** (é do 06, fica para a próxima rodada, com o Professor): o cabeçalho comum (`telas/Cabecalho.tsx`) virar a barra azul em todas as telas; os botões globais (`.principal` em `style.css`) virarem amarelos; as telas de entrar e de escolher a obra com o logo; o nome "Sistema Obra" que ainda aparece nelas, nos PDFs e nas planilhas.
 
 ## Pendências
 1. **Um estilo só para aviso, toast e tela vazia.**
@@ -89,7 +155,7 @@ Status em 21/11/2026: o menu refeito pelas heurísticas (#38) e a faixa "Instale
 Uma barra comum em todas as telas, com "‹ Menu" à esquerda, inclusive na planta da FVS. Só depois que o #31 (topo da TelaPlanta, frente 02) entrar na main, e combinado com o Professor.
 
 ## Onde ficam os prints
-Ficam fora do git, na pasta "Frontend" do PC do Nicolas: o levantamento de 18/11, os prints de `menu_pr1`, `menu_ifc_doc_2026-11-20` e `menu_heuristicas_2026-11-20` (com a proposta) `fvs_niveis_2026-11-21` (os 3 níveis da FVS em 375 px e tablet) e `exportar_pdf_2026-11-21` (os PDFs gerados e os botões no celular), `guia_estilo_2026-11-21`, `cabecalho_2026-11-22` e `guia_fechar_2026-11-23` (o guia de estilo nos dois temas; no último, `*_antes`, `*_passo1` e `*_final`).
+Ficam fora do git, na pasta "Frontend" do PC do Nicolas: o levantamento de 18/11, os prints de `menu_pr1`, `menu_ifc_doc_2026-11-20` e `menu_heuristicas_2026-11-20` (com a proposta) `fvs_niveis_2026-11-21` (os 3 níveis da FVS em 375 px e tablet) e `exportar_pdf_2026-11-21` (os PDFs gerados e os botões no celular), `guia_estilo_2026-11-21`, `cabecalho_2026-11-22` e `guia_fechar_2026-11-23` (o guia de estilo nos dois temas; no último, `*_antes`, `*_passo1` e `*_final`) e `viga_2026-11-28` (o menu na marca VIGA).
 
 ## Versão PC (proposta de 23/11/2026, esperando a aprovação do Nicolas)
 

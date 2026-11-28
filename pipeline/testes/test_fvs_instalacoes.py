@@ -716,8 +716,40 @@ class TestAmbientesNovos(unittest.TestCase):
             geo, shafts = publicar_planta.regra_dos_ambientes(cfg, {"hidro": [{"x": 1200.0, "y": 300.0}]}, novos)
         self.assertEqual(sorted(geo), ["AC-01", "UN-01", "UN-02"])
         self.assertEqual(geo["UN-01"], do_pavimento["UN-01"])  # a do pavimento, com o id dela
-        self.assertEqual([a["nome"] for a in novos], ["UN-02"])  # só a que a planta ainda não tem
+        # a UN-02 é nova; a UN-01, que a planta já tem, volta com o mesmo nome (28/11: senão a planta de ambientes
+        # gerada de novo a perde)
+        self.assertEqual(sorted(a["nome"] for a in novos), ["UN-01", "UN-02"])
         self.assertEqual(shafts, [])
+
+    def test_codigo_do_recinto_nao_muda_entre_geracoes(self):
+        """28/11: o nome que a pessoa dá ao recinto no app fica no elemento dele; o código "RC-nn" tem de ser o mesmo
+        em toda geração. O recinto que a planta de ambientes já tem volta com o código e o cômodo dele, e o novo
+        pega o próximo número livre (obra EXE, inventada)."""
+        from unittest import mock
+
+        from shapely.geometry import box
+
+        do_pavimento = {"AC-01": box(0, 0, 4, 4), "RC-01": box(10, 0, 13, 4), "RC-02": box(20, 0, 22, 3)}
+        novo = box(30, 0, 33, 3)
+
+        def casado(c, com_imagem=False, grupo=None):
+            return {"geometrias": dict(do_pavimento), "t": self.T, "imagem": __import__("numpy").zeros((4, 4)), "k": 1.0, "textos": []}
+
+        def nomear(recintos, pontos, textos, vizinhos=None, origem=None):
+            origem["Sala de quadros"] = "pontos"
+            return {"Sala de quadros": novo}
+
+        rotulos = {"AC-01": {"grupo": "Área comum", "comodo": "Infra"}, "RC-01": {"grupo": "Área comum", "comodo": "Escada"},
+                   "RC-02": {"grupo": "Área comum", "comodo": None, "pendencia": "nome"}}
+        novos: list = []
+        with mock.patch.object(publicar_planta, "ambientes_do_pacote_casado", casado),                 mock.patch.object(publicar_planta, "grupos_do_pacote", lambda pacote: dict(rotulos)),                 mock.patch.object(instalacoes, "recintos_da_prancha", lambda *a, **k: {"shafts": [], "sem_ambiente": [novo]}),                 mock.patch.object(instalacoes, "nomear_recintos", nomear):
+            geo, _ = publicar_planta.regra_dos_ambientes({"pacote": "EXE/Ambientes"}, {"eletrico": [{"x": 3100.0, "y": 100.0}]}, novos)
+        self.assertEqual(sorted(geo), ["AC-01", "RC-01", "RC-02", "RC-03"])
+        por = {a["nome"]: a for a in novos}
+        self.assertEqual(sorted(por), ["RC-01", "RC-02", "RC-03"])  # o AC-01 é da prancha: não entra
+        self.assertEqual(por["RC-01"]["comodo"], "Escada")
+        self.assertEqual((por["RC-02"].get("comodo"), por["RC-02"]["pendencia"]), (None, "nome"))
+        self.assertEqual((por["RC-03"]["comodo"], por["RC-03"]["nome_por"]), ("Sala de quadros", "pontos"))
 
     def test_volta_para_a_prancha(self):
         from shapely.geometry import box
@@ -745,11 +777,11 @@ class TestAmbientesNovos(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             arq = pathlib.Path(d) / "ambientes_novos.json"
             lista = [{"nome": "UN-01", "grupo": "Casa 1", "comodo": "Casa 1", "area_m2": 48.0, "polys": [[[0, 0], [60, 0], [60, 80], [0, 80]]]},
-                     {"nome": "Recinto sem nome 1", "grupo": "Área comum", "area_m2": 6.0, "pendencia": "nome",
+                     {"nome": "RC-01", "grupo": "Área comum", "area_m2": 6.0, "pendencia": "nome",
                       "polys": [[[100, 100], [130, 100], [130, 120], [100, 120]]]}]
             arq.write_text(json.dumps(lista), encoding="utf-8")
             pecas = ambientes.ler_ambientes_novos(str(arq), {"AC-01"})
-            self.assertEqual([(p["tipo"], p["nome"], p["grupo"]) for p in pecas], [("A", "UN-01", "Casa 1"), ("A", "Recinto sem nome 1", "Área comum")])
+            self.assertEqual([(p["tipo"], p["nome"], p["grupo"]) for p in pecas], [("A", "UN-01", "Casa 1"), ("A", "RC-01", "Área comum")])
             self.assertEqual(pecas[0]["comodo"], "Casa 1")
             self.assertEqual(pecas[1]["pendencia"], "nome")
             self.assertEqual(pecas[1]["secao"], ambientes.area_br(6.0))
@@ -759,6 +791,52 @@ class TestAmbientesNovos(unittest.TestCase):
             # nome que a planta já tem: erro (o ponto iria para o ambiente errado)
             with self.assertRaises(ambientes.ErroAmbientes):
                 ambientes.ler_ambientes_novos(str(arq), {"UN-01"})
+
+    def test_recinto_vira_codigo_sem_espaco_e_o_nome_vai_no_comodo(self):
+        """28/11: o banco não aceita espaço no nome do elemento (check do núcleo) e a publicação parou em "Escada 2";
+        e o recinto sem "comodo" aparecia no app como "sem tipo de cômodo". Agora o elemento é "RC-01", o nome que o
+        programa achou vai no cômodo, e o "Recinto sem nome N" fica sem cômodo, com a pendência (obra EXE, inventada)."""
+        from unittest import mock
+
+        from shapely.geometry import box
+
+        do_pavimento = {"AC-01": box(0, 0, 4, 4)}
+        escada, outro = box(10, 0, 13, 4), box(20, 0, 22, 3)
+
+        def casado(c, com_imagem=False, grupo=None):
+            return {"geometrias": dict(do_pavimento), "t": self.T, "imagem": __import__("numpy").zeros((4, 4)), "k": 1.0, "textos": []}
+
+        def nomear(recintos, pontos, textos, vizinhos=None, origem=None):
+            origem.update({"Escada 2": "igual", f"{instalacoes.RECINTO_SEM_NOME} 1": None})
+            return {"Escada 2": escada, f"{instalacoes.RECINTO_SEM_NOME} 1": outro}
+
+        novos: list = []
+        with mock.patch.object(publicar_planta, "ambientes_do_pacote_casado", casado), \
+                mock.patch.object(publicar_planta, "grupos_do_pacote", lambda pacote: {}), \
+                mock.patch.object(instalacoes, "recintos_da_prancha", lambda *a, **k: {"shafts": [], "sem_ambiente": [escada, outro]}), \
+                mock.patch.object(instalacoes, "nomear_recintos", nomear):
+            geo, _ = publicar_planta.regra_dos_ambientes({"pacote": "EXE/Ambientes"}, {"hidro": [{"x": 1100.0, "y": 200.0}]}, novos)
+        self.assertEqual(sorted(geo), ["AC-01", "RC-01", "RC-02"])
+        rc1, rc2 = novos
+        self.assertEqual((rc1["nome"], rc1["comodo"], rc1["grupo"], rc1["nome_por"]), ("RC-01", "Escada 2", "Área comum", "igual"))
+        self.assertNotIn("pendencia", rc1)
+        self.assertEqual((rc2["nome"], rc2["pendencia"]), ("RC-02", "nome"))
+        self.assertNotIn("comodo", rc2)
+        self.assertTrue(all(" " not in a["nome"] for a in novos))
+
+        import ambientes
+
+        with tempfile.TemporaryDirectory() as d:
+            arq = pathlib.Path(d) / "ambientes_novos.json"
+            arq.write_text(json.dumps(novos), encoding="utf-8")
+            pecas = ambientes.ler_ambientes_novos(str(arq), {"AC-01"})
+            self.assertEqual([(p["nome"], p.get("comodo"), p.get("pendencia")) for p in pecas],
+                             [("RC-01", "Escada 2", None), ("RC-02", None, "nome")])
+            self.assertEqual(ambientes.classe_do_comodo(pecas[0]["comodo"]), "Escada")
+            # arquivo de antes, com espaço no nome: erro claro, em vez do HTTP 400 do servidor
+            arq.write_text(json.dumps([{"nome": "Escada 2", "polys": [[[0, 0], [3, 0], [3, 3]]]}]), encoding="utf-8")
+            with self.assertRaises(ambientes.ErroAmbientes):
+                ambientes.ler_ambientes_novos(str(arq), set())
 
 
 @unittest.skipIf(_FALTA or _iu.find_spec("scipy") is None, "precisa de shapely, numpy e scipy")

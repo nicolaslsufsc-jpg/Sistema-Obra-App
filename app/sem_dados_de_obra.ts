@@ -23,8 +23,15 @@ const NA_RAIZ = new Set([
   'icone-maskable-512.png',
 ])
 /** O código do service worker (workbox-<código>.js) e o código do app em assets/ (só .js, .css e .wasm). */
-const PADROES = [/^workbox-[A-Za-z0-9_-]+\.js$/, /^assets\/[A-Za-z0-9._-]+\.(js|mjs|css|wasm)$/ /* .mjs: o worker do pdf.js (Nova obra) */]
-const PASTAS = new Set(['assets/'])
+const PADROES = [
+  /^workbox-[A-Za-z0-9_-]+\.js$/,
+  /^assets\/[A-Za-z0-9._-]+\.(js|mjs|css|wasm)$/ /* .mjs: o worker do pdf.js (Nova obra) */,
+  // a fonte Archivo do menu (marca VIGA, 28/11/2026, licença SIL OFL 1.1, pacote @fontsource/archivo)
+  /^assets\/archivo-latin-(500|700|900)-normal-[A-Za-z0-9_-]+\.woff2?$/,
+  // logo e ícones da marca VIGA (app/public/marca/, src/telas/marca.tsx)
+  /^marca\/[a-z0-9-]+\.svg$/,
+]
+const PASTAS = new Set(['assets/', 'marca/'])
 
 /** Os caminhos (relativos, com /; pasta termina em /) que não são do app. Vazio = pode publicar. */
 export function foraDoApp(caminhos: string[]): string[] {

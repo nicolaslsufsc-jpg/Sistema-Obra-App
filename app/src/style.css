@@ -2,8 +2,13 @@
    A letra da raiz fica em 18px: as alturas de toque (2.75rem...) dependem dela. Os tamanhos do guia
    (--fs-*, em tema.css) valem no cabeçalho comum e nas tabelas. */
 @import './tema.css';
+/* fonte da marca VIGA no app inteiro (decisão do Nicolas, 28/11/2026): Archivo, SIL OFL 1.1, embutida (sem internet) */
+@import '@fontsource/archivo/latin-500.css';
+@import '@fontsource/archivo/latin-700.css';
+@import '@fontsource/archivo/latin-900.css';
 :root {
-  --fundo: var(--fundo-f4f6f8);
+  /* fundo das telas: o bege da marca VIGA no claro, a noite no escuro (decisão do Nicolas, 28/11/2026) */
+  --fundo: var(--viga-fundo);
   --superficie: var(--fundo-ffffff);
   --texto: var(--texto-14202b);
   --discreto: var(--texto-52606d);
@@ -18,7 +23,7 @@
   --erro: var(--texto-b3261e);
   --erro-fundo: var(--fundo-fdecea);
   --raio: var(--raio-max);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--fonte-app);
   font-size: 18px;
   line-height: 1.45;
   color: var(--texto);
@@ -34,6 +39,23 @@ body {
   background: var(--fundo);
   /* e-mail longo quebra a linha em vez de estourar a tela do celular */
   overflow-wrap: anywhere;
+}
+
+/* logo VIGA como título das telas de entrar e de preparar a obra (telas/marca.tsx) */
+.titulo-viga {
+  margin: 0 0 1rem;
+  line-height: 0;
+}
+.titulo-viga img {
+  height: 48px;
+  width: auto;
+}
+.titulo-viga-escuro,
+:root[data-tema='escuro'] .titulo-viga-claro {
+  display: none;
+}
+:root[data-tema='escuro'] .titulo-viga-escuro {
+  display: inline;
 }
 
 h1 {

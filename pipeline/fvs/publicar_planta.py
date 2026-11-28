@@ -1150,6 +1150,7 @@ def regra_dos_ambientes(c: dict, pontos_por_disciplina: dict, novos: list | None
     if c.get("casas"):
         cc = {**c, **c["casas"]}
         casas = ambientes_do_pacote_casado(cc, grupo=c["casas"].get("grupo") or "Casa")
+        de_cima = set(casas)
         # casa que a planta de ambientes deste pavimento já tem (a 2ª volta, depois do "ambientes_novos"): vale a
         # do pavimento, com o id dela; antes isto parava a geração e a ordem do doc (instalações -> ambientes ->
         # instalações de novo) não fechava (26/11)
@@ -1159,6 +1160,16 @@ def regra_dos_ambientes(c: dict, pontos_por_disciplina: dict, novos: list | None
         rotulos.update(grupos_do_pacote(cc["pacote"]))
         if novos is not None:
             novos += ambientes_novos_na_prancha(casas, casado["t"], grupos_do_pacote(cc["pacote"]))
+    if novos is not None:
+        # 2ª volta (a planta de ambientes deste pavimento já tem casas e recintos de um ambientes_novos anterior): eles
+        # voltam para o ambientes_novos com o mesmo nome, e por isso o mesmo id. Senão a planta de ambientes gerada de
+        # novo a partir da prancha os perde, e o nome que a pessoa deu ao recinto no app se solta dele (28/11/2026).
+        # O recinto novo pega o próximo "RC-nn" livre; o código de um recinto não muda entre gerações.
+        ja_na_planta = {n: geometrias[n] for n in casado["geometrias"]
+                        if RE_RECINTO.match(n) or (c.get("casas") and n in de_cima)}
+        if ja_na_planta:
+            print(f"  {len(ja_na_planta)} casas e recintos que a planta de ambientes já tem voltam com o mesmo código")
+            novos += ambientes_novos_na_prancha(ja_na_planta, casado["t"], rotulos)
     rec = mod_inst.recintos_da_prancha(casado["imagem"] > 0.5, casado["k"], casado["t"], geometrias)
     if c.get("recintos_sem_nome", True):
         from shapely.ops import unary_union
@@ -1172,12 +1183,21 @@ def regra_dos_ambientes(c: dict, pontos_por_disciplina: dict, novos: list | None
         vizinhos = {r: (gs[0] if len(gs) == 1 else unary_union(gs)) for r, gs in por_rotulo.items()}
         origem: dict = {}
         achados = mod_inst.nomear_recintos(rec["sem_ambiente"], todos, casado["textos"], vizinhos=vizinhos, origem=origem)
-        # nome igual ao de um ambiente que já existe: o ponto iria para o outro; o recinto ganha " (recinto)"
-        novos_rec = {}
+        # o elemento do recinto se chama "RC-01", "RC-02"... (o banco não aceita espaço no nome do elemento, check do
+        # núcleo; 28/11/2026, a publicação parou em "Escada 2"); o nome que o programa achou vai no cômodo, como o
+        # "Infra" do "AC-01". "Recinto sem nome N" fica sem cômodo e com a pendência de dar o nome.
+        novos_rec, info_rec, origem_rc = {}, {}, {}
+        k = 0
         for n, g in achados.items():
-            nome = n if n not in geometrias else f"{n} (recinto)"
-            novos_rec[nome] = g
-            origem[nome] = origem.get(n)
+            k += 1
+            while f"RC-{k:02d}" in geometrias:
+                k += 1
+            cod = f"RC-{k:02d}"
+            novos_rec[cod] = g
+            info_rec[cod] = ({"grupo": "Área comum", "pendencia": "nome"} if n.startswith(mod_inst.RECINTO_SEM_NOME)
+                             else {"grupo": "Área comum", "comodo": n})
+            origem_rc[cod] = origem.get(n)
+        origem = origem_rc
         conta = {por: sum(1 for n in novos_rec if origem.get(n) == por) for por in ("texto", "texto_perto", "igual", "vizinho", "pontos", None)}
         print(f"  {len(novos_rec)} recintos fechados sem ambiente, com ponto dentro: nome pelo texto de dentro {conta['texto']}, "
               f"pelo texto perto {conta['texto_perto']}, por ser igual a outro {conta['igual']}, pelo vizinho {conta['vizinho']}, "
@@ -1185,17 +1205,21 @@ def regra_dos_ambientes(c: dict, pontos_por_disciplina: dict, novos: list | None
               f"{conta[None]} \"{mod_inst.RECINTO_SEM_NOME} N\" (pendência: o Nicolas dá o nome)")
         if novos is not None:
             ja = {a["nome"] for a in novos}
-            novos += ambientes_novos_na_prancha({n: g for n, g in novos_rec.items() if n not in ja}, casado["t"], {}, origem)
+            novos += ambientes_novos_na_prancha({n: g for n, g in novos_rec.items() if n not in ja}, casado["t"], info_rec, origem)
         geometrias.update(novos_rec)
     return geometrias, (rec["shafts"] if shaft_perto(c) else [])
 
 
+RE_RECINTO = re.compile(r"^RC-\d+$")  # o elemento do recinto que as instalações acharam (28/11/2026)
+
+
 def grupos_do_pacote(pacote: str) -> dict:
-    """{nome: {"grupo", "comodo"}} dos elementos A do pacote de uma planta de ambientes (manifest.json)."""
+    """{nome: {"grupo", "comodo", "pendencia"}} dos elementos A do pacote de uma planta de ambientes (manifest.json)."""
     caminho = pathlib.Path(pacote)
     caminho = caminho / "manifest.json" if caminho.is_dir() else caminho
     manifest = json.loads(caminho.read_text(encoding="utf-8"))
-    return {e["nome"]: {"grupo": e.get("grupo"), "comodo": e.get("comodo")} for e in (manifest.get("elementos") or {}).values()
+    return {e["nome"]: {"grupo": e.get("grupo"), "comodo": e.get("comodo"), **({"pendencia": e["pendencia"]} if e.get("pendencia") else {})}
+            for e in (manifest.get("elementos") or {}).values()
             if e.get("tipo") == "A" and e.get("nome")}
 
 
@@ -1216,9 +1240,11 @@ def ambientes_novos_na_prancha(geometrias: dict, t: dict, grupos: dict, origem: 
             continue
         info = grupos.get(nome) or {}
         reg = {"nome": nome, "grupo": info.get("grupo") or "Área comum", "area_m2": round(g.area, 2), "polys": polys}
-        if info.get("comodo") or info.get("grupo"):
+        if info.get("pendencia") == "nome":
+            pass  # recinto sem nome: sem cômodo até o Nicolas dar o nome
+        elif info.get("comodo") or info.get("grupo"):
             reg["comodo"] = info.get("comodo") or info.get("grupo")
-        if nome.startswith(mod_inst.RECINTO_SEM_NOME):
+        if info.get("pendencia") == "nome" or nome.startswith(mod_inst.RECINTO_SEM_NOME):
             reg["pendencia"] = "nome"
         elif origem and origem.get(nome):
             reg["nome_por"] = origem[nome]

@@ -18,11 +18,16 @@ import { lerFvsAntes } from '../fvs/ler_antes'
 import { BarraLocal } from './BarraLocal'
 import { AbrirPacote } from './AbrirPacote'
 import { BotaoTema } from './BotaoTema'
-import { IconeInstalar, IconeModulo } from './icones'
+import { IconeInstalar } from './icones'
 import { aoMudarAppInstalado, appInstalado } from './instalado'
 import { PlantasSemInternet } from './PlantasSemInternet'
 import type { PacoteLocalizado } from '../nucleo/pacote_obra'
 import { Ajuda } from './Ajuda'
+import { IconeMedicao, IconeModuloViga, LogoViga } from './marca'
+import './menu_viga.css'
+
+/** Cartão desativado do PDF da marca (28/11/2026): só o cartão, sem tela e sem módulo em modulos.ts. */
+const EM_BREVE = { nome: 'Medição', descricao: 'Da inspeção do serviço até a medição' }
 
 export function Menu({
   usuario,
@@ -71,10 +76,13 @@ export function Menu({
   }, [])
 
   return (
-    <main class="tela">
+    <main class="tela viga-menu">
       {/* Barra do topo (heurísticas de Nielsen, 20/11/2026): à esquerda a obra, que abre o menu da obra
           (trocar de obra, pacote, pessoas, sair); à direita instalar e o tema. */}
-      <header class="cabecalho cabecalho-obra barra-app">
+      {/* Barra da marca VIGA (28/11/2026): logo, a obra, "Sincronizar agora", "Instalar" e o tema.
+          No celular: logo e botões na 1ª linha, a obra numa caixa escura e "Sincronizar agora" embaixo. */}
+      <header class="cabecalho cabecalho-obra barra-app viga-topo">
+        <LogoViga />
         {/* O nome da obra continua sendo o título da tela (leitor de tela e testes acham a obra por ele) */}
         <h1 class="menu-obra-titulo">
           <button
@@ -85,12 +93,13 @@ export function Menu({
             aria-controls="painel-obra"
             onClick={() => setMenuObra(!menuObra)}
           >
+            <span class="menu-obra-rotulo">Obra</span>
             <span class="menu-obra-nome">
               <strong>{obra.codigo}</strong> <span class="nome-obra">{obra.nome}</span>
-              <span class="menu-obra-seta" aria-hidden="true">
-                ▾
-              </span>
             </span>
+            <svg class="menu-obra-seta" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 9l7 7 7-7" />
+            </svg>
             <span class="menu-obra-quem">
               {estado.local ? 'Sem conta' : usuario.email} · <span data-testid="papel">{PAPEL[obra.papel]}</span>
             </span>
@@ -100,6 +109,7 @@ export function Menu({
           <InstalarApp />
           <BotaoTema />
         </div>
+        {!estado.local && <SincronizarAgora estado={estado} aoSincronizar={sincronizarAgora} />}
       </header>
       {/* Menu da obra: fora do cabeçalho (a faixa colorida corta o que passa dela); fecha no Esc ou ao tocar fora */}
       {menuObra && (
@@ -138,7 +148,10 @@ export function Menu({
 
       {/* Os módulos vêm logo abaixo do cabeçalho: no celular é a primeira coisa que se vê (acabamento, 09/11) */}
       <section class="menu-modulos">
-        <h2>Módulos</h2>
+        <h2 class="viga-rotulo">Módulo da obra</h2>
+        <p class="viga-titulo" aria-hidden="true">
+          O que vamos conferir hoje?
+        </p>
         <ul class="grade">
           {modulosDoMenu(estado.local).map((m) => (
             <li key={m.id}>
@@ -149,7 +162,7 @@ export function Menu({
                 onClick={() => aoAbrirModulo?.(m.id)}
               >
                 <strong>
-                  <IconeModulo id={m.id} />
+                  <IconeModuloViga id={m.id} />
                   {m.nome}
                   {m.beta && (
                     <>
@@ -161,13 +174,26 @@ export function Menu({
                 <span class="modulo-descricao">{m.descricao}</span>
                 {m.Tela && aoAbrirModulo && (
                   <span class="modulo-abrir" aria-hidden="true">
-                    Abrir ›
+                    <span class="modulo-abrir-texto">Abrir</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path class="seta-direita" d="M3 12h17M14 6l6 6-6 6" />
+                      <path class="seta-chevron" d="M9 5l7 7-7 7" />
+                    </svg>
                   </span>
                 )}
                 {!m.Tela && <span class="discreto">em construção</span>}
               </button>
             </li>
           ))}
+          <li>
+            <div class="modulo-futuro" aria-disabled="true" data-testid="modulo-em-breve">
+              <strong>
+                <IconeMedicao />
+                {EM_BREVE.nome} <span class="selo-em-breve">em breve</span>
+              </strong>
+              <span class="modulo-descricao">{EM_BREVE.descricao}</span>
+            </div>
+          </li>
         </ul>
       </section>
 
@@ -188,7 +214,7 @@ export function Menu({
         </>
       ) : (
         <>
-          <BarraSincronizacao estado={estado} aoSincronizar={sincronizarAgora} aoEntrarDeNovo={aoEntrarDeNovo} />
+          <BarraSincronizacao estado={estado} aoEntrarDeNovo={aoEntrarDeNovo} />
           <PlantasSemInternet obraId={obra.id} usuarioId={usuario.id} online={estado.online} versaoDados={estado.versaoDados} />
           {estado.comErro > 0 && (
             <ItensComErro
@@ -216,15 +242,18 @@ export function Menu({
   )
 }
 
-function BarraSincronizacao({
-  estado,
-  aoSincronizar,
-  aoEntrarDeNovo,
-}: {
-  estado: EstadoSincronizacao
-  aoSincronizar: () => void
-  aoEntrarDeNovo: () => void
-}) {
+/** "Sincronizar agora" fica na barra do topo (marca VIGA, 28/11/2026). Com o login vencido ele some e a faixa
+ *  da sincronização, abaixo dos módulos, mostra "Entrar de novo". */
+function SincronizarAgora({ estado, aoSincronizar }: { estado: EstadoSincronizacao; aoSincronizar: () => void }) {
+  if ((estado.sessao === 'entrar' || estado.sessao === 'outro') && estado.online) return null
+  return (
+    <button type="button" class="viga-sincronizar" onClick={aoSincronizar} disabled={!estado.online || estado.sincronizando}>
+      Sincronizar agora
+    </button>
+  )
+}
+
+function BarraSincronizacao({ estado, aoEntrarDeNovo }: { estado: EstadoSincronizacao; aoEntrarDeNovo: () => void }) {
   let texto: string
   let classe = 'ok'
   const ultima = estado.ultima ? ` Última sincronização: ${horaCurta(estado.ultima)}.` : ''
@@ -262,13 +291,9 @@ function BarraSincronizacao({
           precisa entrar neste aparelho para enviar. Não apague os dados do app.
         </p>
       )}
-      {(estado.sessao === 'entrar' || estado.sessao === 'outro') && estado.online ? (
+      {(estado.sessao === 'entrar' || estado.sessao === 'outro') && estado.online && (
         <button type="button" class="principal" onClick={aoEntrarDeNovo}>
           Entrar de novo
-        </button>
-      ) : (
-        <button type="button" onClick={aoSincronizar} disabled={!estado.online || estado.sincronizando}>
-          Sincronizar agora
         </button>
       )}
     </section>

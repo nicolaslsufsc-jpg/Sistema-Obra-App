@@ -62,6 +62,9 @@ FORMATO = 1
 # P pilar, V viga, L laje, A ambiente (planta de arquitetura; pipeline/fvs/ambientes.py), F furo de viga
 # (furos.py), E esquadria do ambiente (esquadrias.py)
 TIPOS = ("P", "V", "L", "A", "F", "E", "M", "K", "S")  # K bloco, S estaca de fundação (planta de locação, blocos.py)
+# o nome do elemento como o banco aceita: sem espaço ("V46", não "V 46"; check da tabela elementos na migração do
+# núcleo, conferido contra ela em test_fvs_nomes_no_banco). 28/11/2026: "Escada 2" só parou no servidor.
+RE_NOME_DO_ELEMENTO = re.compile(r"^\S+$")
 # Partes do pilar concretadas com a laje (pipeline/fvs/partes.py): itens na ficha do pilar, toque próprio na planta.
 TIPOS_DE_PARTE = ("consolo", "capitel")
 CAMPOS_DO_FURO = ("forma", "diametro", "largura", "altura", "topo", "fundo", "espessura", "laje", "disciplinas", "modelo_id",
@@ -156,6 +159,8 @@ def montar(
         e = elementos[eid]
         if e.get("tipo") not in TIPOS:
             raise ErroPacote(f"tipo de peça inválido em {e.get('nome')}: {e.get('tipo')}")
+        if not RE_NOME_DO_ELEMENTO.search(str(e.get("nome") or "")):
+            raise ErroPacote(f"nome de elemento que o banco não aceita (sem espaço, \"V46\" e não \"V 46\"): {e.get('nome')!r}")
         det = e.get("detalhe")
         if det and det not in dets_manifest:
             raise ErroPacote(f"{e.get('nome')} aponta para um detalhe que não está no pacote ({det})")

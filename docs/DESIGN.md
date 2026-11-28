@@ -4,15 +4,17 @@ Este arquivo define o visual do app. Toda tela nova ou alterada segue estas regr
 
 As variáveis de cor e de tamanho ficam em `app/src/tema.css` (paleta do app, desde 21/11/2026).
 
+**Marca VIGA (28/11/2026).** O app passou a se chamar VIGA, com logo, ícone, cores (`--viga-*`) e fonte (Archivo) de um designer. Decisão do Nicolas (28/11): o logo do PDF é o oficial (com um ajuste depois) e o PDF é a referência de estilo do app inteiro: paleta, fonte, cartões, botões e barra do topo. As cores abaixo já têm os valores da marca. O guia da marca, com as medidas, está em `docs/modulos/6_frontend.md` ("Guia de estilo VIGA"); onde ele e este arquivo discordarem, vale o da marca. O menu e a barra do topo já seguem; as telas de dentro dos módulos mudam aos poucos, cada uma pela frente dona.
+
 ## Cores
 
 Paleta do app:
 
 | Uso | Nome | Código | Variável |
 | --- | --- | --- | --- |
-| Cabeçalho, textos principais, botão primário | Azul-marinho | #142332 | `--cor-marinho` |
-| Destaques, aba selecionada, linha selecionada | Areia | #DDCCB7 | `--cor-areia` |
-| Fundo das telas | Creme | #F9F3E3 | `--cor-creme` |
+| Cabeçalho, textos principais, botão primário | Azul-marinho | #183951 | `--cor-marinho` |
+| Destaques, aba selecionada, linha selecionada | Areia | #E2D9C6 | `--cor-areia` |
+| Fundo das telas | Creme | #F7F0E1 | `--cor-creme` |
 | Fundo de tabelas e campos | Branco | #FFFFFF | `--cor-branco` |
 | Texto secundário | Cinza | #5B6470 | `--cor-cinza` |
 | Linhas divisórias | Cinza claro | #D9D4CA | `--cor-cinza-claro` |

@@ -63,8 +63,8 @@ class TestPacote(unittest.TestCase):
             pacote.montar(CAB, {}, {"a1": {**amb, "sem_fichas": "EXE-024"}}, {})
 
     def test_recinto_com_nome_pendente(self):
-        # 26/11/2026: recinto que as instalações acharam sem nome na prancha ("Recinto sem nome N")
-        amb = {"tipo": "A", "nome": "Recinto sem nome 1", "secao": "6,96 m²", "rotulo": [0, 0, 1, 1], "polys": [], "pendencia": "nome"}
+        # 26/11/2026: recinto que as instalações acharam sem nome na prancha; desde 28/11 o elemento é "RC-01"
+        amb = {"tipo": "A", "nome": "RC-01", "secao": "6,96 m²", "rotulo": [0, 0, 1, 1], "polys": [], "pendencia": "nome"}
         man, binario = pacote.montar(CAB, {}, {"a1": amb}, {})
         m, _ = pacote.ler(man, binario)
         self.assertEqual(m["elementos"]["a1"]["pendencia"], "nome")
@@ -72,6 +72,12 @@ class TestPacote(unittest.TestCase):
             pacote.montar(CAB, {}, {"p": {"tipo": "P", "nome": "P1", "rotulo": [0, 0, 1, 1], "polys": [], "pendencia": "nome"}}, {})
         with self.assertRaises(pacote.ErroPacote):  # só "nome"
             pacote.montar(CAB, {}, {"a1": {**amb, "pendencia": "outra"}}, {})
+
+    def test_nome_com_espaco_nao_entra(self):
+        # 28/11/2026: o banco não aceita espaço no nome do elemento; o erro tem de aparecer ao gerar, no PC
+        for nome in ("Escada 2", "V 46", "RC-01 ", ""):
+            with self.assertRaises(pacote.ErroPacote, msg=nome):
+                pacote.montar(CAB, {}, {"a1": {"tipo": "A", "nome": nome, "rotulo": [0, 0, 1, 1], "polys": []}}, {})
 
     def test_quadrado_da_escavacao_e_fichas_da_grade(self):
         # grade de escavação (blocos.py, 24/11/2026): o quadrado leva "grade" e o pacote "fichas_da_grade"

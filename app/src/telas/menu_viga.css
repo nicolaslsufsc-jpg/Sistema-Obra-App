@@ -1,0 +1,469 @@
+/* Menu da obra na marca VIGA (PDF do designer, 28/11/2026). Cores e fonte só pelas variáveis de tema.css (--viga-*).
+   Medidas: no PC (1100 px ou mais) as do PDF, que é uma tela de 1920 px (cartão 516 x 233, raio 12, ícone 78,
+   descrição 15 px, título 50 px). No celular o PDF tem 1046 px de largura e letra de 20 px: aqui ele vale × 0,7
+   (descrição 14 px, a menor do guia), com as folgas laterais menores para caber em 375 px (docs/modulos/6_frontend.md).
+   Os seletores começam por .viga-menu para valer por cima de style.css, que vem antes ou depois conforme o carregamento. */
+/* a fonte Archivo e o fundo bege valem no app inteiro desde 28/11/2026 (style.css) */
+
+/* "Instale o app": o texto e o botão de ajuda (?) na mesma linha, o ? colado à direita */
+.viga-menu [data-testid='aviso-protecao'] p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.viga-menu {
+  font-family: var(--fonte-viga);
+  color: var(--viga-cartao-texto);
+}
+.viga-menu .menu-modulos,
+.viga-menu .viga-topo {
+  color: var(--viga-cartao-texto);
+}
+
+/* ---------- barra do topo ---------- */
+.viga-menu .viga-topo {
+  background: var(--viga-barra);
+  color: var(--viga-barra-texto);
+  box-shadow: 0 0 0 100vmax var(--viga-barra);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'logo acoes'
+    'obra obra'
+    'sinc sinc';
+  align-items: center;
+  gap: 0;
+  padding-top: calc(28px + env(safe-area-inset-top, 0px));
+  padding-bottom: 28px;
+  margin-bottom: 0;
+}
+.viga-menu .logo-viga {
+  grid-area: logo;
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 100%;
+}
+.viga-menu .viga-topo .menu-obra-titulo {
+  grid-area: obra;
+  margin: 24px 0 0;
+  min-width: 0;
+}
+.viga-menu .viga-topo .menu-obra {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'rotulo seta'
+    'nome seta'
+    'quem seta';
+  align-items: center;
+  row-gap: 4px;
+  width: 100%;
+  min-height: 100px;
+  padding: 18px 24px;
+  border-radius: 22px;
+  background: var(--viga-noite);
+  color: var(--viga-creme-texto);
+  font-family: var(--fonte-viga);
+}
+.viga-menu .menu-obra-rotulo {
+  grid-area: rotulo;
+  font-size: 18px;
+  font-weight: 500;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.viga-menu .viga-topo .menu-obra-nome {
+  grid-area: nome;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--viga-creme-texto);
+  white-space: normal;
+}
+.viga-menu .viga-topo .menu-obra-nome strong,
+.viga-menu .viga-topo .menu-obra-nome .nome-obra {
+  font-weight: 500;
+  color: var(--viga-creme-texto);
+}
+.viga-menu .viga-topo .menu-obra-quem {
+  grid-area: quem;
+  font-size: 14px;
+  color: var(--viga-creme-texto);
+  opacity: 0.8;
+}
+.viga-menu .viga-topo .menu-obra-seta {
+  grid-area: seta;
+  width: 34px;
+  height: 34px;
+  margin: 0 0 0 12px;
+  transition: transform 0.15s;
+}
+.viga-menu .viga-topo .menu-obra[aria-expanded='true'] .menu-obra-seta {
+  transform: rotate(180deg);
+}
+.viga-menu .viga-topo > .barra-app-acoes {
+  grid-area: acoes;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Instalar: amarelo com o texto azul; tema: contorno bege; Sincronizar: contorno bege */
+.viga-menu .viga-topo .botao-instalar {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--viga-amarelo);
+  color: var(--viga-azul);
+  font-family: var(--fonte-viga);
+  font-size: 17px;
+  font-weight: 700;
+}
+.viga-menu .viga-topo .botao-tema {
+  min-width: 51px;
+  min-height: 46px;
+  padding: 0;
+  border: 2px solid var(--viga-borda-barra);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--viga-borda-barra);
+}
+.viga-menu .viga-sincronizar {
+  grid-area: sinc;
+  justify-self: end;
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--viga-borda-barra);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--viga-barra-texto);
+  font-family: var(--fonte-viga);
+  font-size: 16px;
+  font-weight: 700;
+}
+.viga-menu .viga-sincronizar:disabled {
+  opacity: 0.6;
+}
+.viga-menu .menu-obra-painel {
+  font-family: var(--fonte-viga);
+}
+
+/* ---------- rótulo, título e cartões ---------- */
+.viga-menu .viga-rotulo {
+  margin: 32px 0 20px;
+  font-family: var(--fonte-viga);
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  /* o amarelo do PDF (#e8a317) no bege dá 1,5:1: no claro, o mesmo tom escurecido (4,9:1) */
+  color: var(--viga-rotulo-texto);
+}
+.viga-menu .viga-titulo {
+  display: none;
+}
+.viga-menu .menu-modulos .grade {
+  gap: 24px;
+}
+.viga-menu .menu-modulos .modulo,
+.viga-menu .modulo-futuro {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 24px; /* a 2ª coluna guarda o lugar do ">" */
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  width: 100%;
+  min-height: 116px;
+  padding: 12px 16px 14px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--viga-cartao);
+  color: var(--viga-cartao-texto);
+  box-shadow: none;
+  text-align: left;
+  font-family: var(--fonte-viga);
+}
+.viga-menu .modulo-futuro {
+  background: transparent;
+  border: 2px solid var(--viga-apagado-borda);
+  color: var(--viga-marrom-claro);
+}
+.viga-menu .menu-modulos .modulo strong,
+.viga-menu .modulo-futuro strong {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-wrap: normal; /* style.css quebra em qualquer letra ("Mediçã/o"); o nome só quebra entre palavras */
+  gap: 12px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--viga-cartao-texto);
+}
+.viga-menu .modulo-futuro strong {
+  color: var(--viga-marrom);
+}
+.viga-menu .modulo-descricao {
+  grid-column: 1;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--viga-cartao-texto);
+}
+.viga-menu .modulo-futuro .modulo-descricao {
+  color: var(--viga-futuro-texto);
+}
+/* quadrado do ícone: azul, cantos de 13,6 em 78 (PDF) */
+.viga-menu .viga-icone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  padding: 11px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--viga-icone-fundo);
+  color: var(--viga-icone-traco);
+}
+.viga-menu .viga-icone .icone-modulo {
+  width: 100%;
+  height: 100%;
+}
+/* os desenhos do PDF já trazem a folga do quadrado (a caixa do recorte é o quadrado inteiro) */
+.viga-menu .viga-icone.viga-icone-desenho { /* vence o padding dos tamanhos maiores: o desenho já traz o quadrado */
+  padding: 0;
+}
+.viga-menu .viga-icone-desenho img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.viga-menu .viga-icone-apagado {
+  background: var(--viga-bege-escuro);
+  color: var(--viga-marrom);
+}
+/* Abrir: no celular, só o ">" à direita, no meio da altura; no tablet e no PC, "Abrir →" embaixo à direita */
+.viga-menu .menu-modulos .modulo-abrir {
+  /* no meio da altura do cartão (e não da linha), para ficar no mesmo lugar em todos os cartões */
+  /* sem área de grade: senão o "no meio" é o da linha da grade (style.css põe o Abrir numa linha) */
+  grid-area: auto;
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  transform: translateY(-50%);
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--viga-cartao-texto);
+  font-size: 14px;
+  font-weight: 700;
+}
+.viga-menu .modulo-abrir svg {
+  width: 22px;
+  height: 31px;
+}
+.viga-menu .modulo-abrir-texto,
+.viga-menu .modulo-abrir .seta-direita {
+  display: none;
+}
+.viga-menu .selo-beta,
+.viga-menu .selo-em-breve {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--fonte-viga);
+  font-size: 12px;
+  margin-left: 0;
+}
+.viga-menu .selo-em-breve {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--viga-borda-selo);
+  border-radius: 999px;
+  color: var(--viga-marrom);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* ---------- tablet (600 px ou mais): grade de cartões, barra numa linha ---------- */
+@media (min-width: 600px) {
+  .viga-menu .viga-topo {
+    grid-template-columns: auto 1fr auto auto;
+    grid-template-areas: 'logo obra sinc acoes';
+    column-gap: 24px;
+    padding-top: calc(24px + env(safe-area-inset-top, 0px));
+    padding-bottom: 24px;
+  }
+  .viga-menu .logo-viga {
+    height: 40px;
+  }
+  .viga-menu .viga-topo .menu-obra-titulo {
+    margin: 0;
+  }
+  .viga-menu .viga-topo .menu-obra {
+    min-height: 0;
+    padding: 4px 0;
+    border-radius: 0;
+    background: transparent;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: 8px;
+  }
+  .viga-menu .viga-topo .menu-obra-seta {
+    grid-row: 2;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+  .viga-menu .menu-obra-rotulo,
+  .viga-menu .viga-topo .menu-obra-nome {
+    font-size: 20px;
+  }
+  .viga-menu .viga-sincronizar {
+    margin: 0;
+  }
+  .viga-menu .viga-rotulo {
+    margin: 48px 0 4px;
+    font-size: 26px;
+  }
+  .viga-menu .viga-titulo {
+    display: block;
+    margin: 0 0 32px;
+    font-size: 36px;
+    font-weight: 900;
+    line-height: 1.2;
+    color: var(--viga-cartao-texto);
+  }
+  .viga-menu .menu-modulos .grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    row-gap: 24px;
+  }
+  .viga-menu .menu-modulos .modulo,
+  .viga-menu .modulo-futuro {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    align-content: stretch;
+    row-gap: 20px;
+    min-height: 190px;
+    padding: 22px 20px 16px 26px;
+    border-radius: var(--raio-viga);
+  }
+  .viga-menu .menu-modulos .modulo strong,
+  .viga-menu .modulo-futuro strong {
+    font-size: 28px;
+    gap: 16px;
+  }
+  .viga-menu .modulo-descricao {
+    align-self: start;
+    font-size: 15px;
+  }
+  .viga-menu .viga-icone {
+    width: 64px;
+    height: 64px;
+    padding: 12px;
+    border-radius: 11px;
+  }
+  .viga-menu .menu-modulos .modulo-abrir {
+    position: static;
+    transform: none;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+  }
+  .viga-menu .modulo-abrir-texto,
+  .viga-menu .modulo-abrir .seta-direita {
+    display: inline;
+  }
+  .viga-menu .modulo-abrir .seta-chevron {
+    display: none;
+  }
+  .viga-menu .modulo-abrir svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* ---------- PC e tablet deitado (1100 px ou mais): as medidas do PDF (tela de 1920 px) ---------- */
+@media (min-width: 1100px) {
+  .viga-menu.tela {
+    max-width: 1920px;
+    padding-left: clamp(24px, 4.43vw, 85px);
+    padding-right: clamp(24px, 4.43vw, 85px);
+  }
+  .viga-menu .viga-topo {
+    column-gap: clamp(24px, 3vw, 76px);
+    min-height: 156px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: 16px;
+    box-sizing: border-box;
+  }
+  .viga-menu .logo-viga {
+    height: 48px;
+  }
+  .viga-menu .menu-obra-rotulo,
+  .viga-menu .viga-topo .menu-obra-nome {
+    font-size: 25px;
+  }
+  .viga-menu .viga-topo .botao-instalar {
+    min-height: 54px;
+    min-width: 135px;
+    border-radius: var(--raio-viga);
+    font-size: 19px;
+  }
+  .viga-menu .viga-topo .botao-tema {
+    min-width: 60px;
+    min-height: 54px;
+    border-radius: var(--raio-viga);
+  }
+  .viga-menu .viga-topo .barra-app-acoes {
+    gap: 76px;
+  }
+  .viga-menu .viga-sincronizar {
+    min-height: 54px;
+    min-width: 197px;
+    border-radius: var(--raio-viga);
+    font-size: 19px;
+  }
+  .viga-menu .viga-rotulo {
+    margin-top: 66px;
+    font-size: 32px;
+  }
+  .viga-menu .viga-titulo {
+    margin-bottom: 56px;
+    font-size: 50px;
+  }
+  .viga-menu .menu-modulos .grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: clamp(32px, 3.82vw, 73px);
+    row-gap: 37px;
+  }
+  .viga-menu .menu-modulos .modulo,
+  .viga-menu .modulo-futuro {
+    min-height: 233px;
+    padding: 27px 16px 16px 33px;
+  }
+  .viga-menu .menu-modulos .modulo strong,
+  .viga-menu .modulo-futuro strong {
+    font-size: clamp(28px, 2.1vw, 40px);
+    gap: 18px;
+  }
+  .viga-menu .viga-icone {
+    width: 78px;
+    height: 78px;
+    padding: 14px;
+    border-radius: 14px;
+  }
+}

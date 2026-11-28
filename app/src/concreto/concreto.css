@@ -658,6 +658,44 @@ textarea {
   white-space: nowrap;
 }
 
+/* figuras prontas (28/11): os tipos e o cancelar são ícones de 44 px, para a barra caber numa
+   linha no celular; as alças na planta também têm 44 px (o dedo pega fácil) */
+.cc-retas .cc-figura-tipo {
+  min-width: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+.cc-retas.cc-figuras {
+  gap: 0.3rem;
+}
+.cc-retas.cc-figuras .principal {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+.cc-retas .cc-figura-tipo.on {
+  border-color: var(--texto);
+  box-shadow: 0 0 0 2px var(--texto) inset, 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.leaflet-marker-icon.cc-alca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--cor-alca, #1565c0);
+  border: 3px solid var(--cor-alca, #1565c0);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  touch-action: none;
+}
+.leaflet-marker-icon.cc-alca-mover {
+  background: var(--cor-alca, #1565c0);
+  color: #fff;
+}
+
 /* número do caminhão dentro do desenho unido (26/11) */
 .cc-num-cam {
   pointer-events: none;
@@ -900,11 +938,12 @@ textarea {
   .cc-canetas-seletor {
     display: flex;
     flex: 1 1 0;
-    min-width: 0;
+    /* o nome da caneta não pode sumir (com Retas, Figuras e Borracha ao lado, 28/11) */
+    min-width: 4.5rem;
   }
-  /* celular: seletor e "Retas" na mesma linha */
+  /* celular: seletor e ferramentas na mesma linha; com fonte grande, as ferramentas descem */
   .cc-canetas {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 }
 
@@ -1100,4 +1139,22 @@ textarea {
   font-style: normal;
   font-weight: 700;
   font-size: 8.5pt;
+}
+/* ferramentas do mapa (Retas, Figuras, Borracha, 28/11): nome no tablet, ícone de 44 px no celular */
+.cc-ferr-ico {
+  display: none;
+}
+@media (max-width: 699px) {
+  .cc-canetas .cc-retas-liga {
+    min-width: 44px;
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+  .cc-canetas .cc-retas-liga .cc-ferr-ico {
+    display: block;
+  }
+  .cc-canetas .cc-retas-liga .cc-ferr-txt {
+    display: none;
+  }
 }

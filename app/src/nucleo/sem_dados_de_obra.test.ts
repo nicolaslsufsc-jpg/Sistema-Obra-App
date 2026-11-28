@@ -8,7 +8,7 @@ describe('só o que é do app vai no site compilado (lista do que pode, ressalva
     'apple-touch-icon.png', 'icone.svg', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png',
     'assets/', 'assets/index-CKMfOqpp.js', 'assets/index-abc.css', 'assets/web-ifc-x_1.wasm', 'assets/workbox-window.prod.es5-abc.js',
     // marca VIGA (28/11/2026): a fonte do menu e os desenhos em public/marca/
-    'assets/archivo-latin-700-normal-D9cHMWGj.woff2', 'assets/archivo-latin-900-normal-b9gKmcX7.woff', 'marca/', 'marca/logo.svg', 'marca/modulo-fvs.svg',
+    'assets/archivo-latin-700-normal-D9cHMWGj.woff2', 'assets/archivo-latin-900-normal-b9gKmcX7.woff', 'marca/', 'marca/logo.svg', 'marca/modulo-fvs.svg', 'marca/modulo-medicao.svg', 'licencas.txt',
   ]
 
   it('o app passa inteiro', () => {
@@ -21,7 +21,7 @@ describe('só o que é do app vai no site compilado (lista do que pode, ressalva
       'salvo-EXE.obra', 'EXE_pacote.zip', 'EXE.ES.LO.101.PDF', 'modelo.ifc', 'planilha.xlsx', 'lista.csv',
       'dados_obra/', 'dados_obra/indice.json', 'pav/pacote.bin', 'historico.json',
       'assets/foto.jpg', 'assets/sub/', 'assets/sub/x.js', 'assets/x.js.map', 'icone-1024.png', 'workbox-x.js.map',
-      'assets/outra-fonte.woff2', 'marca/foto.jpg', 'marca/planta.pdf', 'marca/sub/x.svg',
+      'assets/outra-fonte.woff2', 'marca/foto.jpg', 'marca/planta.pdf', 'marca/sub/x.svg', 'marca/planta-da-obra.svg', 'marca/logo2.svg', 'licenca.txt',
     ]
     expect(foraDoApp([...DO_APP, ...outros])).toEqual(outros)
   })

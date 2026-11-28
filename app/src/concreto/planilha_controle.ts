@@ -41,7 +41,7 @@ export const LAYOUT_PADRAO: LayoutPlanilha = {
 /** Colunas extras, depois da tabela do modelo: o que o app registra e a planilha não tem. */
 export const EXTRAS = [
   'Caminhão nº',
-  'Peças (Sistema Obra)',
+  'Peças (VIGA)',
   'Saída da usina',
   'Chegada na obra',
   'Início da descarga',
@@ -58,7 +58,9 @@ export const EXTRAS = [
   'Observação da concretagem',
 ] as const
 
-export const TITULO_EXTRAS = 'INFORMAÇÕES A MAIS (SISTEMA OBRA)'
+export const TITULO_EXTRAS = 'INFORMAÇÕES A MAIS (VIGA)'
+/** O título até 28/11/2026, quando o app se chamava Sistema Obra: a planilha já gerada com ele continua reconhecida. */
+const TITULOS_EXTRAS_ANTIGOS = ['INFORMAÇÕES A MAIS (SISTEMA OBRA)']
 
 export type Valor = string | number | null
 
@@ -333,7 +335,7 @@ export function preencherModelo(arquivos: ArquivosXlsx, linhas: readonly LinhaCo
   // 3. o que cada coluna leva numa linha nova: estilo e fórmula da primeira linha de dados que tem.
   // Arquivo já gerado pelo app (tem o título dos extras na linha 1): os extras voltam para o mesmo lugar.
   const linha1 = antes.find((x) => attr(x, 'r') === '1') ?? ''
-  const celTitulo = [...linha1.matchAll(RE_CELULA)].map((m) => m[0]).find((c) => c.includes(escaparXml(TITULO_EXTRAS)))
+  const celTitulo = [...linha1.matchAll(RE_CELULA)].map((m) => m[0]).find((c) => [TITULO_EXTRAS, ...TITULOS_EXTRAS_ANTIGOS].some((t) => c.includes(escaparXml(t))))
   const extrasAntigos = celTitulo ? separarCelula(attr(celTitulo, 'r')!).col : Infinity
   const estiloDe = new Map<number, string | null>()
   const formulaDe = new Map<number, { f: string; linha: number }>()

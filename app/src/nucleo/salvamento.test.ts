@@ -95,8 +95,8 @@ describe('salvamento', () => {
   })
 
   it('recusa arquivo que não é um salvamento', async () => {
-    await expect(desempacotar(new Blob(['{"x":1}']))).rejects.toThrow('Este arquivo não é um salvamento do Sistema Obra')
-    await expect(desempacotar(new Blob(['lixo']))).rejects.toThrow('Este arquivo não é um salvamento do Sistema Obra')
+    await expect(desempacotar(new Blob(['{"x":1}']))).rejects.toThrow('Este arquivo não é um salvamento do VIGA')
+    await expect(desempacotar(new Blob(['lixo']))).rejects.toThrow('Este arquivo não é um salvamento do VIGA')
   })
 
   it('sem CompressionStream sai JSON puro, e o leitor aceita', async () => {

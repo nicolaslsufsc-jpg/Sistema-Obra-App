@@ -23,7 +23,7 @@ export interface Salvamento {
 
 const FORMATO = 'sistema-obra-salvo'
 const TABELA_DE_FICHAS = 'fichas_modelo'
-const ERRO_FORMATO = 'Este arquivo não é um salvamento do Sistema Obra'
+const ERRO_FORMATO = 'Este arquivo não é um salvamento do VIGA'
 
 /** Fila (pendentes e com erro) desta pessoa nesta obra, em ordem, com as fotos ainda no aparelho. */
 export async function gerarSalvamento(banco: BancoLocal, usuario: UsuarioLocal, obra: ObraLocal): Promise<Salvamento> {

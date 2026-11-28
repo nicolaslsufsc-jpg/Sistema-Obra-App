@@ -100,6 +100,13 @@ O Nicolas respondeu "sim" às 5 dúvidas da primeira rodada. Por isso, valem no 
 - **"Experimentar a versão PC":** saiu do canto (cobria o último cartão) e foi para o fim do menu.
 - **"Instale o app":** o "?" fica na mesma linha do texto.
 
+### Sobras (terceira rodada, 28/11/2026)
+- **"Importar IFC":** no estilo VIGA, amarelo com texto azul (no escuro dava 1,4:1).
+- **"Sistema Obra" virou VIGA:** no erro do salvamento, na planilha do Concreto (a planilha já gerada com o título antigo continua reconhecida) e no PDF do Mapa do canteiro.
+- **Trava do build:** lê os SVG e os TXT na procura de nomes proibidos e, em `marca/`, só aceita os 8 arquivos da lista.
+- **Licença da fonte:** a SIL OFL 1.1 vai no site em `licencas.txt`.
+- **Fica para uma migração:** as mensagens que vêm do banco (`raise exception 'Sistema Obra: ...'`, em 14 migrações).
+
 ### Logo e ícone
 - Arquivos próprios, para trocar sem mexer em tela: `app/public/marca/logo.svg` (fundo escuro, usado na barra nos dois temas), `logo-fundo-claro.svg` (ainda sem uso), `modulo-<id>.svg` (ícones dos módulos) e `modulo-medicao.svg`. Quem carrega é `app/src/telas/marca.tsx`.
 - Ícone do app: `app/public/icone.svg` (favicon), `icone-192.png`, `icone-512.png`, `icone-maskable-512.png` (desenho na zona segura de 80 %) e `apple-touch-icon.png`. Fundo azul-noite #14222f, cantos de 22 em 218 (como no PDF).

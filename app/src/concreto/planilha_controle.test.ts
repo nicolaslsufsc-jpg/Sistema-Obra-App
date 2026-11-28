@@ -103,7 +103,7 @@ describe('planilha de controle: regras', () => {
     expect(l[1].fck_28).toBeNull()
     expect(l[2].tipo).toBe('Lajes e Vigas')
     const ex = (i: number, nome: (typeof EXTRAS)[number]) => l[i].extras[EXTRAS.indexOf(nome)]
-    expect(ex(2, 'Peças (Sistema Obra)')).toBe('V1 (50%), Laje A')
+    expect(ex(2, 'Peças (VIGA)')).toBe('V1 (50%), Laje A')
     expect(ex(0, 'CPs 7 dias (MPa)')).toBe('30,1 / 31,4')
     expect(ex(0, 'Outras idades (MPa)')).toBe('63 dias: 47,5')
     expect(ex(0, 'Caminhão nº')).toBe(1)
@@ -168,6 +168,17 @@ describe('planilha de controle: preencher o modelo', () => {
     expect(aba.split(TITULO_EXTRAS).length).toBe(2)
     expect(aba).toContain('<c r="U3" s="2"')
     expect(aba).not.toMatch(/<c r="A[K-Z]3"/)
+  })
+
+  it('arquivo gerado antes da troca do nome (título "SISTEMA OBRA") também não duplica os extras', async () => {
+    const { a } = await gerar()
+    const nomeAba = 'xl/worksheets/sheet2.xml'
+    a.set(nomeAba, new TextEncoder().encode(texto(a, nomeAba)!.split(TITULO_EXTRAS).join('INFORMAÇÕES A MAIS (SISTEMA OBRA)')))
+    preencherModelo(a, linhas().slice(0, 1), LAYOUT_EXE)
+    const aba = texto(a, nomeAba)!
+    expect(aba.split(TITULO_EXTRAS).length).toBe(2)
+    expect(aba).not.toContain('SISTEMA OBRA')
+    expect(aba).toContain('<c r="U3" s="2"')
   })
 
   it('modelo sem a aba ou sem Tabela: mensagem clara', () => {

@@ -21,6 +21,7 @@ const NA_RAIZ = new Set([
   'icone-192.png',
   'icone-512.png',
   'icone-maskable-512.png',
+  'licencas.txt', // licenças de terceiros (a SIL OFL 1.1 da fonte Archivo), pedido do Revisor de 28/11/2026
 ])
 /** O código do service worker (workbox-<código>.js) e o código do app em assets/ (só .js, .css e .wasm). */
 const PADROES = [
@@ -28,14 +29,16 @@ const PADROES = [
   /^assets\/[A-Za-z0-9._-]+\.(js|mjs|css|wasm)$/ /* .mjs: o worker do pdf.js (Nova obra) */,
   // a fonte Archivo do menu (marca VIGA, 28/11/2026, licença SIL OFL 1.1, pacote @fontsource/archivo)
   /^assets\/archivo-latin-(500|700|900)-normal-[A-Za-z0-9_-]+\.woff2?$/,
-  // logo e ícones da marca VIGA (app/public/marca/, src/telas/marca.tsx)
-  /^marca\/[a-z0-9-]+\.svg$/,
 ]
+/** Logo e ícones da marca VIGA (app/public/marca/, src/telas/marca.tsx): a lista exata, sem padrão (Revisor, 28/11/2026). */
+const MARCA = new Set(
+  ['logo', 'logo-fundo-claro', 'modulo-fvs', 'modulo-projetos', 'modulo-concreto', 'modulo-documentos', 'modulo-ifc', 'modulo-medicao'].map((n) => `marca/${n}.svg`),
+)
 const PASTAS = new Set(['assets/', 'marca/'])
 
 /** Os caminhos (relativos, com /; pasta termina em /) que não são do app. Vazio = pode publicar. */
 export function foraDoApp(caminhos: string[]): string[] {
-  return caminhos.filter((c) => !(NA_RAIZ.has(c) || PASTAS.has(c) || PADROES.some((r) => r.test(c))))
+  return caminhos.filter((c) => !(NA_RAIZ.has(c) || MARCA.has(c) || PASTAS.has(c) || PADROES.some((r) => r.test(c))))
 }
 
 /**
@@ -73,8 +76,8 @@ function padraoDoNome(nome: string): RegExp {
   const corpo = partes.join('[\\s_.-]*')
   return nome === nome.toUpperCase() && !/\s/.test(nome) ? new RegExp(`(?<![a-z])${corpo}(?![a-z])`) : new RegExp(corpo)
 }
-/** Arquivos de texto do site (o .wasm e as imagens não são código nosso nem texto). */
-const DE_TEXTO = /\.(js|css|html|webmanifest)$|^_headers$/
+/** Arquivos de texto do site (o .wasm e as imagens em PNG não são código nosso nem texto; o SVG é texto e pode levar um nome). */
+const DE_TEXTO = /\.(js|css|html|webmanifest|svg|txt)$|^_headers$/
 
 /** Os nomes proibidos (da lista) que aparecem neste texto. */
 export function nomesNoTexto(texto: string, nomes: readonly string[]): string[] {

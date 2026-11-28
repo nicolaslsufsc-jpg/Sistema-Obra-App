@@ -126,6 +126,19 @@ class TestEnviarPacote(unittest.TestCase):
 
     def test_servidor_da_obra_fica_de_fora(self):
         self.assertEqual(E.main(["x", "--url", P.URL_PADRAO, "--chave", "k"]), 1)
+        h = E.host(P.URL_PADRAO)
+        variacoes = [P.URL_PADRAO, P.URL_PADRAO.upper(), f"http://{h}", f"https://{h}/", f"https://{h}/rest/v1",
+                     f"HTTPS://{h.upper()}:443/x?y=1", f"https://{h}.", h, f"  https://{h}  "]
+        for url in variacoes:
+            self.assertTrue(E.e_servidor_da_obra(url), url)
+            self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
+        self.assertEqual(E.main(["x", "--url", "", "--chave", "k"]), 1)  # sem host: recusa
+
+    def test_servidor_de_testes_passa_pela_trava(self):
+        for url in ("https://tbscnqazrveiaoqgpgxs.supabase.co", "HTTPS://TBSCNQAZRVEIAOQGPGXS.supabase.co/"):
+            self.assertFalse(E.e_servidor_da_obra(url), url)
+        # parecido com o da obra, mas outro host: não é o da obra
+        self.assertFalse(E.e_servidor_da_obra(f"https://{E.host(P.URL_PADRAO)}.exemplo.test"))
 
 
 if __name__ == "__main__":

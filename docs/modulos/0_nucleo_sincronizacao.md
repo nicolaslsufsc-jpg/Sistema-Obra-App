@@ -132,3 +132,8 @@ Não conferido aqui: as telas novas do menu com conta (aviso de fila parada, "Re
 - **Sem mudança no app** e sem mudar o formato das tabelas dos módulos. Uma migração do núcleo; a exportação e o backup passam a levar a tabela se o Nicolas quiser.
 - **Alternativa mais barata:** uma linha por aparelho e por dia (desvio mínimo e máximo, quantos registros). Mas aí não dá para dizer, registro por registro, qual era a hora original.
 
+### Ajustes depois do CI do PR #84 (29/11)
+
+- **S9, contador "a enviar":** com conta, aparece logo depois do toque e fica até o envio, mesmo com o servidor fora do alcance (é o que espera de verdade). Sem conta não aparece: as telas já escondiam o aviso quando `local` é verdadeiro, e agora a contagem lê o modo sem conta junto, para o toque não chegar antes da primeira rodada. A bancada da FVS é uma pessoa com conta e servidor fora do alcance (como a do Concreto, que já esperava "esperando envio"): o teste lê o avanço sem a linha do envio e confere o "1 a enviar" na hora. O `local.e2e` confere que, sem conta, a planta não mostra "a enviar" depois do toque.
+- **S2, tabela que falta na baixa:** a rodada termina sem erro, as outras tabelas baixam e a que falta fica em `tabelasAusentes`. O hook guarda em `servidorSemTabelas` e o menu mostra a linha `baixa-tabelas-ausentes` ("parte do app ainda não está no servidor"). O teste contra o PostgREST foi atualizado para essa regra.
+

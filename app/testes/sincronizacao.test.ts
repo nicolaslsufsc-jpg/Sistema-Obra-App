@@ -291,6 +291,9 @@ suite('núcleo contra PostgREST real', () => {
       expect(paraMicros(cursor!.valor)).toBe(paraMicros(rows[0].maior))
     })
 
+    // S2 (29/11/2026): tabela que o servidor ainda não tem (migração não aplicada) não é erro da rodada. Os outros
+    // blocos baixam, a rodada termina sem erro (a barra chega a "Sincronizado") e a tabela fica anotada em
+    // tabelasAusentes, que o menu mostra (usarSincronizacao: servidorSemTabelas; Menu: baixa-tabelas-ausentes).
     it('baixa os módulos ao mesmo tempo: tabela que falta num bloco não impede os outros', async () => {
       const banco = novoBanco()
       const s = new Sincronizador({
@@ -300,10 +303,13 @@ suite('núcleo contra PostgREST real', () => {
         blocos: [TABELAS_NUCLEO, ['tabela_que_nao_existe'], ['teste_eventos']],
       })
       const r = await s.baixar(OBRA1)
-      expect(r.erro).toBeDefined()
+      expect(r.erro).toBeUndefined()
+      expect(r.tabelasAusentes).toEqual(['tabela_que_nao_existe'])
       expect(r.porTabela.pavimentos).toBeGreaterThan(0)
       expect(r.porTabela).toHaveProperty('teste_eventos')
       expect(await banco.cursores.get([OBRA1, 'pavimentos'])).toBeDefined()
+      // a que falta não ganha cursor: quando o servidor tiver a tabela, ela baixa do começo
+      expect(await banco.cursores.get([OBRA1, 'tabela_que_nao_existe'])).toBeUndefined()
     })
 
     it('só vê a própria obra', async () => {

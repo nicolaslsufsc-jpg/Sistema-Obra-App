@@ -22,6 +22,8 @@ export interface EstadoSincronizacao {
   deOutros: number
   /** Registros que esperam o servidor ganhar a tabela ou a coluna deles (migração ainda não aplicada; S1). */
   esperandoServidor: number
+  /** Tabelas que o servidor ainda não tem, vistas na última baixa (S2): as outras baixam; estas esperam a migração. */
+  servidorSemTabelas: string[]
   /** Hora (ISO) da última sincronização completa sem erro. */
   ultima?: string
   /** Por que a última tentativa não foi até o fim (vazio = foi). */
@@ -43,6 +45,7 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
     comErro: 0,
     deOutros: 0,
     esperandoServidor: 0,
+    servidorSemTabelas: [],
     versaoDados: 0,
   })
   const timer = useRef<ReturnType<typeof setTimeout>>()
@@ -53,8 +56,14 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
   const chaveUltima = `ultima_sincronizacao:${obraId}`
 
   const contar = useCallback(async () => {
-    const [c, deOutros] = await Promise.all([sincronizador.contarFila(usuarioId), sincronizador.contarDeOutros(usuarioId)])
-    if (ativo.current) setEstado((e) => ({ ...e, ...c, deOutros }))
+    // o modo sem conta vem junto: a contagem do toque (S9) pode chegar antes da primeira rodada, e sem
+    // conta nada "espera envio" (as telas escondem o contador quando local é true)
+    const [c, deOutros, local] = await Promise.all([
+      sincronizador.contarFila(usuarioId),
+      sincronizador.contarDeOutros(usuarioId),
+      ehModoLocal(banco),
+    ])
+    if (ativo.current) setEstado((e) => ({ ...e, ...c, deOutros, local: e.local || local }))
     return c
   }, [usuarioId])
 
@@ -96,7 +105,7 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
         return
       }
       const r = await sincronizador.sincronizar(obraId, usuarioId)
-      mudar((e) => ({ ...e, esperandoServidor: r.envio.esperandoServidor ?? 0 }))
+      mudar((e) => ({ ...e, esperandoServidor: r.envio.esperandoServidor ?? 0, servidorSemTabelas: r.baixa.tabelasAusentes ?? [] }))
       const erro = r.envio.parouPor ?? r.baixa.erro
       if (!erro) {
         const agora = new Date().toISOString()

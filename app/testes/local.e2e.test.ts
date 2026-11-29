@@ -1692,6 +1692,11 @@ suite('modo sem conta com a pasta da obra (Chromium)', () => {
         await p.waitForFunction(() => document.querySelector('.fv-nm')?.textContent === 'P1')
         await p.locator('.fv-item[data-item="1"] button[data-r="C"]').click()
         await p.locator('.fv-sit', { hasText: /Liberad|Em andamento/ }).first().waitFor()
+        // nem o "N a enviar" do topo da planta, que com conta aparece logo depois do toque (S9, 29/11/2026):
+        // passa a espera de 3 s do toque e a recontagem, e continua sem ele
+        await p.waitForTimeout(4_000)
+        expect(await p.locator('[data-testid="fvs-progresso"] .fv-pend').count()).toBe(0)
+        expect(await p.getByTestId('fvs-progresso').innerText()).not.toMatch(/a enviar/)
         await p.getByRole('button', { name: 'Voltar', exact: true }).first().click()
         await noInicioFvs(p)
         await p.getByRole('heading', { name: 'FVS', exact: true }).waitFor()

@@ -307,6 +307,12 @@ function BarraSincronizacao({ estado, aoEntrarDeNovo }: { estado: EstadoSincroni
           (função nova ainda não ligada lá). Continuam guardados e vão sozinhos quando ele for.
         </p>
       )}
+      {estado.servidorSemTabelas.length > 0 && (
+        <p data-testid="baixa-tabelas-ausentes" title={estado.servidorSemTabelas.join(', ')}>
+          {estado.servidorSemTabelas.length === 1 ? '1 parte do app ainda não está' : `${estado.servidorSemTabelas.length} partes do app ainda não estão`} no
+          servidor (função nova ainda não ligada lá): o resto baixa normalmente, e esta parte baixa sozinha quando ele for atualizado.
+        </p>
+      )}
       {estado.deOutros > 0 && (
         <p data-testid="fila-de-outros">
           {estado.deOutros} {estado.deOutros === 1 ? 'registro de outra pessoa esperando' : 'registros de outra pessoa esperando'} envio: ela

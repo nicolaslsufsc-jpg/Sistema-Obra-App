@@ -9,6 +9,7 @@
 import type { Linha } from '../nucleo/banco_local'
 import { pastasRetiradas } from './canteiro'
 import type { DadosProjetos, Documento } from './dados'
+import type { CopiaCruzada } from './painel'
 import { ordemPavimento, pavimentoDe } from './obra'
 import { pastasDaPrancha } from './pastas'
 import { normalizar } from './regras'
@@ -36,6 +37,8 @@ export interface CopiaEmCampo {
   vigente: Linha | undefined
   /** a revisão em campo não é a vigente (ou a prancha não tem mais vigente): trocar */
   desatualizada: boolean
+  /** veio da ficha importada no aparelho (não é entrega do app): entra nas contas, mas a volta se marca na ficha */
+  daFicha?: boolean
 }
 
 /**
@@ -65,6 +68,64 @@ export function copiasEmCampo(d: Pick<DadosProjetos, 'eventos' | 'documentoPorId
     })
   }
   return saida
+}
+
+/**
+ * As cópias da ficha importada no aparelho (29/11/2026), como cópias em campo das abas. Recebe o cruzamento da
+ * base (usarBase: a ficha com as correções por cima e a regra de copiasDoCanteiro, ou seja, havendo entregas no
+ * servidor a ficha não vem e nada entra aqui). Só conta: a cópia acha a prancha pelo código da vigente cruzada;
+ * a que não acha prancha no aparelho fica de fora (e é contada em `semPrancha`).
+ */
+export function copiasDaFicha(
+  d: Pick<DadosProjetos, 'documentos' | 'revisoesDe' | 'vigentes' | 'empresas'>,
+  cruzadas: readonly CopiaCruzada[],
+): { copias: CopiaEmCampo[]; semPrancha: number } {
+  const porCodigo = new Map<string, Documento>()
+  for (const doc of d.documentos) {
+    porCodigo.set(doc.codigo, doc)
+    const v = d.vigentes.get(doc.id)
+    // o mesmo código que vigentesDoServidor monta (obra.sigla.fase.numero.nome)
+    if (v) porCodigo.set(`${doc.codigo.split('.')[0]}.${doc.disciplina_sigla.toUpperCase()}.${String(v.fase ?? 'EX').toUpperCase()}.${doc.numero}.${doc.nome_curto}`, doc)
+  }
+  const empresaPorNome = new Map(d.empresas.map((e) => [normalizar(e.nome), e]))
+  const saida: CopiaEmCampo[] = []
+  let semPrancha = 0
+  for (const x of cruzadas) {
+    const c = x.copia
+    if (c.app || x.situacao !== 'em campo') continue
+    const documento = x.vigente ? porCodigo.get(x.vigente.codigo) : undefined
+    if (!documento) {
+      semPrancha++
+      continue
+    }
+    const fase = String(c.fase ?? 'EX').toUpperCase() === 'LO' ? 'LO' : 'EX'
+    const revisao =
+      (d.revisoesDe.get(documento.id) ?? []).find((r) => Number(r.numero) === c.revisao && (String(r.fase ?? 'EX').toUpperCase() === 'LO' ? 'LO' : 'EX') === fase) ??
+      ({ id: `ficha-rev:${c.linha}`, numero: c.revisao, fase } as unknown as Linha)
+    const empresa = empresaPorNome.get(normalizar(c.empresa))
+    const empresaId = empresa?.id ?? `ficha:${normalizar(c.empresa)}`
+    const entrega = {
+      id: `ficha:${c.linha}`,
+      tipo: 'entrega',
+      documento_id: documento.id,
+      revisao_id: revisao.id,
+      empresa_id: empresaId,
+      colaborador: c.colaborador,
+      data_evento: c.entrega,
+    } as unknown as Linha
+    saida.push({
+      entrega,
+      documento,
+      empresaId,
+      empresa: empresa?.nome ?? c.empresa,
+      colaborador: c.colaborador.trim(),
+      revisao,
+      vigente: d.vigentes.get(documento.id),
+      desatualizada: x.resultado === 'desatualizada',
+      daFicha: true,
+    })
+  }
+  return { copias: saida, semPrancha }
 }
 
 export interface Grupo {

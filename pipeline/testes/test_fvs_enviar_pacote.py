@@ -5,6 +5,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "fvs"))
 import enviar_pacote as E  # noqa: E402
@@ -125,29 +126,37 @@ class TestEnviarPacote(unittest.TestCase):
             self.assertEqual(srv.t["elementos"], [])
 
     def test_servidor_da_obra_fica_de_fora(self):
-        self.assertEqual(E.main(["x", "--url", P.URL_PADRAO, "--chave", "k"]), 1)
-        h = E.host(P.URL_PADRAO)
-        variacoes = [P.URL_PADRAO, P.URL_PADRAO.upper(), f"http://{h}", f"https://{h}/", f"https://{h}/rest/v1",
-                     f"HTTPS://{h.upper()}:443/x?y=1", f"https://{h}.", h, f"  https://{h}  "]
-        for url in variacoes:
-            self.assertTrue(E.e_servidor_da_obra(url), url)
-            self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
-        self.assertEqual(E.main(["x", "--url", "", "--chave", "k"]), 1)  # sem host: recusa
-        # Unicode (29/11, revisor): letra de largura cheia e ponto ideográfico chegam no mesmo host pela rede
-        largura_cheia = "".join(chr(ord(ch) + 0xFEE0) if "a" <= ch <= "z" else ch for ch in h)
-        for url in (f"https://{largura_cheia}", f"https://{h.replace('.', chr(0x3002))}", f"https://{largura_cheia.replace('.', chr(0x3002))}/"):
-            self.assertEqual(E.host(url), h, url)
-            self.assertTrue(E.e_servidor_da_obra(url), url)
-            self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
-        # host que não se normaliza (rótulo longo demais): vazio, e o envio recusa
-        self.assertEqual(E.host("https://" + "a" * 70 + ".supabase.co"), "")
-        self.assertEqual(E.main(["x", "--url", "https://" + "a" * 70 + ".supabase.co", "--chave", "k"]), 1)
+        """A trava é a lista de permitidos (destino_seguro): o oficial, em qualquer forma, sai com 1 e nada é enviado."""
+        import destino_seguro as D
+
+        of = D.OFICIAL
+        cheia = "".join(chr(ord(c) + 0xFEE0) if "a" <= c <= "z" else c for c in of)
+        for url in (P.URL_PADRAO, P.URL_PADRAO.upper(), f"http://{of}", f"https://{of}/rest/v1", of, f"  https://{of}  ",
+                    f"https://{cheia}", f"https://{of.replace('.', chr(0x3002))}", f"https://{of.replace('.', '%2e', 1)}",
+                    f"https://%7a{of[1:]}", f"https://usuario@{of}", f"https://{of}\\@x", f"https://{of}:443", "",
+                    "https://exemplo.test"):
+            with mock.patch.object(P, "Supabase", side_effect=AssertionError("não podia conectar")):
+                self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
+        with mock.patch.object(P, "Supabase", side_effect=AssertionError("não podia conectar")):
+            self.assertEqual(E.main(["x", "--url", f"https://{of}", "--chave", "k", "--permitir-host", of]), 1)
 
     def test_servidor_de_testes_passa_pela_trava(self):
-        for url in ("https://tbscnqazrveiaoqgpgxs.supabase.co", "HTTPS://TBSCNQAZRVEIAOQGPGXS.supabase.co/"):
-            self.assertFalse(E.e_servidor_da_obra(url), url)
-        # parecido com o da obra, mas outro host: não é o da obra
-        self.assertFalse(E.e_servidor_da_obra(f"https://{E.host(P.URL_PADRAO)}.exemplo.test"))
+        """O de testes passa, e o script conecta na URL refeita pela trava (não na que veio digitada)."""
+        import destino_seguro as D
+
+        usada = []
+
+        class Parar(Exception):
+            pass
+
+        def supabase(url, chave):
+            usada.append(url)
+            raise Parar
+
+        with mock.patch.object(P, "Supabase", supabase):
+            with self.assertRaises(Parar):
+                E.main(["x", "--url", f"HTTPS://{D.PERMITIDOS[0].upper()}/", "--chave", "k"])
+        self.assertEqual(usada, [f"https://{D.PERMITIDOS[0]}"])
 
 
 if __name__ == "__main__":

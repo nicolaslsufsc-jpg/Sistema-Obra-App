@@ -6,6 +6,10 @@ Uso (no PC, na raiz do repositório):
     py pipeline/fvs/publicar_planta.py pavimento.json --folha-unica                 (o pavimento inteiro numa planta só, sem trechos)
     py pipeline/fvs/publicar_planta.py pavimento.json --folha-unica --so-instalacoes   (só as plantas de hidro, sanitário, elétrico e SPDA)
 
+Servidor (29/11/2026): sem --url nem --oficial o script para. --url só aceita o servidor de testes (lista de
+permitidos, pipeline/destino_seguro.py). Para o servidor da obra: --oficial, que pede para digitar o endereço
+dele; numa rodada sem ninguém para digitar, --oficial --confirmo-oficial <host do servidor da obra>.
+
 pavimento.json (fica fora do repositório, junto das pranchas):
 {
   "obra": "EXE",
@@ -119,6 +123,7 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI.parent / "projetos"))
 
+import destino_seguro  # noqa: E402
 import pacote  # noqa: E402
 import furos as mod_furos  # noqa: E402
 import partes  # noqa: E402
@@ -1399,6 +1404,8 @@ def publicar_lidas(cfg: dict, detalhes: dict, formas: list[dict], args) -> list[
 
     import sessao_local
 
+    if not getattr(args, 'destino_conferido', False):
+        args.url = destino_seguro.escolher_destino(args)
     sb = Supabase(args.url, args.chave)
     entrar(sb, args.email)
     srv = Servidor(sb, sessao_local.dispositivo_id())
@@ -1505,14 +1512,16 @@ def main(argv: list[str] | None = None) -> int:
     grupo_so.add_argument("--so-instalacoes", action="store_true",
                           help="publica só as plantas de instalações (todas as disciplinas de \"instalacoes\"), lendo as pranchas uma vez")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url, --oficial, --confirmo-oficial (29/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     try:
+        if not args.so_gerar:  # confere o destino (e pede a confirmação do oficial) antes de ler as pranchas
+            args.url, args.destino_conferido = destino_seguro.escolher_destino(args), True
         cfg = ler_config(pathlib.Path(args.config))
         cfg["folha_unica"] = cfg["folha_unica"] or args.folha_unica
         rels = publicar(cfg, args)
-    except (ErroPublicacao, ErroExportacao, pacote.ErroPacote) as e:
+    except (ErroPublicacao, ErroExportacao, pacote.ErroPacote, destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     print("\nResumo:")

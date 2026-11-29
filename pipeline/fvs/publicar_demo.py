@@ -27,10 +27,11 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI.parent / "projetos"))
 
+import destino_seguro  # noqa: E402
 import pacote  # noqa: E402
 import publicar_fichas  # noqa: E402
 import publicar_planta  # noqa: E402
-from exportar_obra import CHAVE_PADRAO, URL_PADRAO, ErroExportacao, Supabase  # noqa: E402
+from exportar_obra import CHAVE_PADRAO, ErroExportacao, Supabase  # noqa: E402
 
 OBRA = "TESTE"
 LARGURA = 2000
@@ -249,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pavimento", default="Térreo", help="pavimento da obra TESTE (Térreo, 2º Pavimento ou Cobertura)")
     ap.add_argument("--so-gerar", metavar="PASTA", help="só grava os pacotes nesta pasta, sem publicar")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url, --oficial, --confirmo-oficial (29/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     try:
@@ -261,10 +262,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             import sessao_local
 
+            args.url = destino_seguro.escolher_destino(args)
             sb = Supabase(args.url, args.chave)
             publicar_planta.entrar(sb, args.email)
             rels = publicar_tudo(publicar_planta.Servidor(sb, sessao_local.dispositivo_id()), args.revisao, args.pavimento, desenho)
-    except (ErroDemo, ErroExportacao, publicar_planta.ErroPublicacao, publicar_fichas.ErroFichas, pacote.ErroPacote) as e:
+    except (ErroDemo, ErroExportacao, publicar_planta.ErroPublicacao, publicar_fichas.ErroFichas, pacote.ErroPacote,
+            destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     for r in rels:

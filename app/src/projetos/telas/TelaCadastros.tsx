@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { Linha } from '../../nucleo/banco_local'
 import { podeGerir, registrarEmpresa, type Empresa } from '../dados'
 import { CADASTROS_LIGADOS } from '../tabelas'
-import { correcaoDaEmpresa, correcaoDaEntrega, pessoaPeloNome, registrarCorrecaoEmpresa, registrarCorrecaoEntrega, registrarPessoa, type Pessoa } from '../cadastros'
+import { correcaoDaEmpresa, correcaoDaEntrega, nomeDeQuem, pessoaPeloNome, registrarCorrecaoEmpresa, registrarCorrecaoEntrega, registrarPessoa, type Pessoa } from '../cadastros'
 import { pessoasDaEmpresa } from '../entregas'
 import { normalizar } from '../regras'
 import type { Contexto } from './ModuloProjetos'
@@ -521,7 +521,7 @@ function CadCorrecoes({ ctx }: { ctx: Contexto }) {
               {historico.map((c) => (
                 <tr key={c.id}>
                   <td>{dataHora(String(c.criado_em_dispositivo))}</td>
-                  <td>{String(c.usuario_id) === usuario.id ? 'você' : 'outra pessoa'}</td>
+                  <td>{nomeDeQuem(c.usuario_id, dados.nomePorUsuario, usuario.id)}</td>
                   <td>{oQueMudou(ctx, original(String(c.entrega_id)), c)}</td>
                   <td class="discreto">{String(c.motivo ?? '')}</td>
                 </tr>

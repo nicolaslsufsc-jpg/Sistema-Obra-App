@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Linha } from '../nucleo/banco_local'
 import type { Documento, Empresa } from './dados'
-import { agruparPranchas, copiasEmCampo, grupoPadrao, gruposATrocar, porEmpresa, quemTemOQue, type RegraDeGrupo } from './abas'
+import { agruparPranchas, copiasDaFicha, copiasEmCampo, grupoPadrao, gruposATrocar, porEmpresa, quemTemOQue, type RegraDeGrupo } from './abas'
 
 const PASTA_FORMAS = '129 - EXE/PROJETOS/Estrutura/Liberado Obra/Formas/'
 const PASTA_VELHA = '129 - EXE/PROJETOS/Estrutura/Projeto Executivo/Formas antigas/'
@@ -132,5 +132,43 @@ describe('chave de teste das abas', () => {
     expect(abasLigadas({ DEV: false, VITE_TESTE_MODULOS_FORA_DO_MENU: '1' }, '')).toBe(true)
     expect(abasLigadas({ DEV: true }, '?autodoc=ok&abas=1')).toBe(true)
     expect(abasLigadas({ DEV: true }, '?autodoc=ok')).toBe(false)
+  })
+  it('com a chave desligada, as rotas abas e retirar-lote caem no painel da obra (revisor, 29/11)', async () => {
+    const { telaPermitida } = await import('./chave_abas')
+    expect(telaPermitida({ nome: 'abas', aba: 'trocar' }, false)).toEqual({ nome: 'obra' })
+    expect(telaPermitida({ nome: 'retirar-lote', entregas: ['e1'] }, false)).toEqual({ nome: 'obra' })
+    // a entrega abre, mas sem a devolução junto (a troca é das abas)
+    expect(telaPermitida({ nome: 'entregar', documentoId: 'p1', devolver: ['e1'] }, false)).toEqual({ nome: 'entregar', documentoId: 'p1' })
+    expect(telaPermitida({ nome: 'prancha', documentoId: 'p1' }, false)).toEqual({ nome: 'prancha', documentoId: 'p1' })
+    // ligada, tudo passa como veio
+    expect(telaPermitida({ nome: 'retirar-lote', entregas: ['e1'] }, true)).toEqual({ nome: 'retirar-lote', entregas: ['e1'] })
+    expect(telaPermitida({ nome: 'entregar', documentoId: 'p1', devolver: ['e1'] }, true)).toEqual({ nome: 'entregar', documentoId: 'p1', devolver: ['e1'] })
+  })
+})
+
+describe('ficha importada no aparelho nas contas das abas', () => {
+  const copia = (linha: number, extra: Record<string, unknown> = {}) =>
+    ({ linha, codigo: '101', revisao: 0, fase: 'LO', revisaoTexto: 'R00 LO', titulo: '', disciplina: 'estrutura', disciplinaNome: 'Estrutura', copias: 1, entrega: '2026-10-01', entregaTexto: '', empresa: 'EMPREITEIRA ALFA', colaborador: 'Pedro', devolucao: null, ...extra }) as never
+  const cruzada = (c: unknown, extra: Record<string, unknown> = {}) => ({ copia: c, situacao: 'em campo', resultado: 'desatualizada', ...extra }) as never
+  it('acha a prancha pelo código da vigente (o do documento ou o montado do servidor) e a empresa pelo nome', () => {
+    const d = { ...montar(), empresas: [{ id: 'alfa', nome: 'Empreiteira Alfa' } as unknown as Empresa] }
+    const { copias, semPrancha } = copiasDaFicha(d, [
+      cruzada(copia(1), { vigente: { codigo: 'EXE.ES.101.FORPILOTIS' } }),
+      cruzada(copia(2, { codigo: '102', empresa: 'Outra Empresa' }), { vigente: { codigo: 'EXE.ES.LO.102.FORPILOTIS' }, resultado: 'em dia' }),
+      cruzada(copia(3), { vigente: { codigo: 'EXE.ES.999.NAOEXISTE' } }), // sem prancha no aparelho
+      cruzada(copia(4)), // não achada no Autodoc
+      cruzada(copia(5), { vigente: { codigo: 'EXE.ES.101.FORPILOTIS' }, situacao: 'devolvida' }), // fora
+      cruzada(copia(6, { app: { entregaId: 'e1' } }), { vigente: { codigo: 'EXE.ES.101.FORPILOTIS' } }), // do app: já conta
+    ])
+    expect(semPrancha).toBe(2)
+    expect(copias.map((c) => [c.documento.id, c.empresaId, c.empresa, c.revisao?.id, c.desatualizada, c.daFicha])).toEqual([
+      ['p1', 'alfa', 'Empreiteira Alfa', 'p1-00', true, true],
+      ['p2', 'ficha:outra empresa', 'Outra Empresa', 'p2-00', false, true],
+    ])
+    // somadas às do app, entram nos grupos e no "quem tem o quê"
+    const todas = [...copiasEmCampo(d), ...copias]
+    const pilotis = agruparPranchas(d, todas).find((g) => g.chave.includes('Pilotis'))!
+    expect(pilotis.velhas.map((c) => c.entrega.id)).toEqual(['e1', 'ficha:1'])
+    expect(quemTemOQue(todas).some((p) => p.empresa === 'Outra Empresa')).toBe(true)
   })
 })

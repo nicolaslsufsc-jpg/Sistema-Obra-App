@@ -4,6 +4,10 @@ Uso (no PC, na raiz do repositório):
     py pipeline/fvs/publicar_historico.py historico.json --obra TESTE --so-conferir   (só mostra o que entraria)
     py pipeline/fvs/publicar_historico.py historico.json --obra EXE --empresa-autorizou
 
+Servidor (29/11/2026): sem --url nem --oficial o script para. --url só aceita o servidor de testes (lista de
+permitidos, pipeline/destino_seguro.py). Para o servidor da obra: --oficial, que pede para digitar o endereço
+dele; numa rodada sem ninguém para digitar, --oficial --confirmo-oficial <host do servidor da obra>.
+
 NÃO acessa o sistema oficial: lê o arquivo do PC e escreve no Supabase do Sistema Obra.
 Precisa antes: a migração 20261105120000_fvs_fichas_campo.sql aplicada, as fichas publicadas
 (publicar_fichas.py) e as plantas publicadas (publicar_planta.py), porque é de lá que saem as peças.
@@ -132,7 +136,8 @@ def enviar(sb, base: dict, tabela: str, linhas: list[dict], avisar=print) -> Non
 
 
 def main(argv: list[str] | None = None) -> int:
-    from exportar_obra import CHAVE_PADRAO, URL_PADRAO, ErroExportacao, Supabase
+    import destino_seguro
+    from exportar_obra import CHAVE_PADRAO, ErroExportacao, Supabase
 
     ap = argparse.ArgumentParser(description="Publica no servidor o histórico do sistema oficial já montado no PC.")
     ap.add_argument("arquivo", help="historico.json (gerado por um galho de pipeline/integracoes/)")
@@ -140,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--so-conferir", action="store_true", help="só mostra o que entraria; não grava nada")
     ap.add_argument("--empresa-autorizou", action="store_true", help="o ok por escrito da empresa já chegou (obrigatório para gravar registros da EXE)")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url, --oficial, --confirmo-oficial (29/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     try:
@@ -150,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ErroHistorico(f"este histórico é da obra {historico.get('obra')}, não da {obra}")
         if obra != "TESTE" and not args.so_conferir and not args.empresa_autorizou:
             raise ErroHistorico(f"registros da {obra} só sobem depois do ok por escrito da empresa. Quando chegar, rode com --empresa-autorizou.")
+        args.url = destino_seguro.escolher_destino(args)
         import sessao_local
         from publicar_planta import Servidor, entrar
 
@@ -172,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         enviar(sb, {**base, "criado_em_dispositivo": agora}, "fvs_fichas_campo", r["fichas"])
         enviar(sb, base, "fvs_eventos", r["eventos"])
         print("Pronto. Quem abrir o app recebe o histórico na próxima sincronização.")
-    except (ErroHistorico, ErroExportacao, FileNotFoundError) as e:
+    except (ErroHistorico, ErroExportacao, FileNotFoundError, destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     return 0

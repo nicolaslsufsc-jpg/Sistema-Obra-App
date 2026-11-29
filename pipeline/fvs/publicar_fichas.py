@@ -6,6 +6,10 @@ Uso (no PC, na raiz do repositório):
     py pipeline/fvs/publicar_fichas.py EXE fichas.json --so-conferir            (só mostra o que entraria)
     py pipeline/fvs/publicar_fichas.py EXE fichas_ambiente.json --aplica-a A    (fichas por ambiente: alvenaria, reboco...)
 
+Servidor (29/11/2026): sem --url nem --oficial o script para. --url só aceita o servidor de testes (lista de
+permitidos, pipeline/destino_seguro.py). Para o servidor da obra: --oficial, que pede para digitar o endereço
+dele; numa rodada sem ninguém para digitar, --oficial --confirmo-oficial <host do servidor da obra>.
+
 Aceita três formatos de arquivo:
   1. o do sistema: [{"codigo", "titulo", "revisao", "tipo_modelo", "aplica_a": ["P"], "itens": [{"n", "etapa",
      "titulo", "descricao", "dispositivo", "tolerancia", "parte"}]}]
@@ -52,8 +56,9 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI.parent / "projetos"))
 
+import destino_seguro  # noqa: E402
 import integracoes  # noqa: E402
-from exportar_obra import CHAVE_PADRAO, URL_PADRAO, ErroExportacao, Supabase  # noqa: E402
+from exportar_obra import CHAVE_PADRAO, ErroExportacao, Supabase  # noqa: E402
 
 # Fichas no formato do HTML legado: o código e o título de cada ficha vêm do próprio arquivo
 # ("codigo" e "titulo" em cada tipo). Nada da empresa fica fixo aqui.
@@ -274,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--trocar-itens", action="store_true",
                     help="fora do servidor da obra: troca os itens das fichas que já existem quando mudaram")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url, --oficial, --confirmo-oficial (29/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     try:
@@ -288,8 +293,9 @@ def main(argv: list[str] | None = None) -> int:
                 print("  sem item de armadura pelas barras (\"barras\": true): as barras de laje ficam só para ver na planta")
         if args.so_conferir:
             return 0
-        if args.trocar_itens and args.url.rstrip("/") == URL_PADRAO.rstrip("/"):
+        if args.trocar_itens and args.oficial:
             raise ErroFichas("--trocar-itens não vale no servidor da obra (só no de testes)")
+        args.url = destino_seguro.escolher_destino(args)
         import sessao_local
         from publicar_planta import Servidor, entrar
 
@@ -301,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{entraram} ficha(s) nova(s) publicada(s); {len(fichas) - entraram} já estavam na obra.")
         if args.trocar_itens:
             print(f"{trocar_itens(srv, obra, fichas)} ficha(s) com os itens trocados.")
-    except (ErroFichas, ErroExportacao) as e:
+    except (ErroFichas, ErroExportacao, destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     return 0

@@ -142,6 +142,29 @@ class TestLeitura(unittest.TestCase):
         self.assertFalse(pl.servidor_da_obra("https://teste.supabase.co", "https://abc.supabase.co"))
         self.assertEqual(pl.main(["pasta-que-nao-existe", "--obra", "EXE", "--com-locais", "--empresa-autorizou"]), 1)
 
+    def test_com_locais_so_no_servidor_de_testes_pela_lista_de_permitidos(self):
+        """29/11: a trava do --com-locais é a lista de permitidos (destino_seguro): o oficial com "%2e" ou "%7a" no host
+        (o urllib decodifica e conectaria nele) para antes de ler a pasta; o de testes segue, na URL refeita."""
+        from unittest import mock
+
+        import destino_seguro as D
+
+        of = D.OFICIAL
+        lidas = []
+
+        def ler(pasta):
+            lidas.append(pasta)
+            raise FileNotFoundError("pasta de teste")
+
+        with mock.patch.object(pl.leitura, "ler_pasta", ler):
+            for url in (f"https://{of}", f"https://{of.replace('.', '%2e', 1)}", f"https://%7a{of[1:]}", f"https://u@{of}",
+                        "https://exemplo.test"):
+                self.assertEqual(pl.main(["p", "--obra", "EXE", "--com-locais", "--empresa-autorizou", "--url", url]), 1, url)
+            self.assertEqual(lidas, [])
+            self.assertEqual(pl.main(["p", "--obra", "EXE", "--com-locais", "--empresa-autorizou", "--url",
+                                      f"https://{D.PERMITIDOS[0]}"]), 1)  # passou da trava e parou na pasta de mentira
+            self.assertEqual(len(lidas), 1)
+
     def test_importacao_tem_id_fixo(self):
         a = pl.linha_importacao("EXE", "2026-11-21T12:00:00Z", {"locais": 4})
         b = pl.linha_importacao("EXE", "2026-11-21T12:00:00Z", {"locais": 4})

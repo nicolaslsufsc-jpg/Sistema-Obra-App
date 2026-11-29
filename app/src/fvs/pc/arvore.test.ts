@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fichasVigentes, lotesDaObra, montarArvore, planoDoLote } from './arvore'
-import { fvsPcParaQuem } from './ligado'
+import { fvsPcParaQuem, podeConferirEmLote } from './ligado'
 import type { EventoFvs, Ficha } from '../situacao'
 
 const ALV0: Ficha = { id: 'alv0', codigo: 'EXE-PVS-ALV', titulo: 'Alvenaria', revisao: '0', aplica_a: ['A'], itens: [{ n: 1, etapa: 'MARCAÇÃO', titulo: 'Primeira fiada' }, { n: 2, etapa: 'ELEVAÇÃO', titulo: 'Prumo' }] }
@@ -87,11 +87,30 @@ describe('FVS no computador: a obra por local (29/11/2026)', () => {
       ev('a2', 'alv1', 1, 'NC', '2026-11-29T15:00:00Z'),
     ])
     const [l] = lotesDaObra(d.eventosDe)
-    expect(l).toMatchObject({ id: 'L1', usuarioId: 'u2', quando: '2026-11-29T14:03:00Z', locais: 2, marcacoes: 3, desfeito: false, fichaIds: ['alv1'] })
+    expect(l).toMatchObject({ id: 'L1', usuarioId: 'u2', quando: '2026-11-29T14:03:00Z', locais: 2, marcacoes: 3, desfeito: false, fichaIds: ['alv1'], resultados: ['C'] })
     expect(l.vigentes.map((e) => [e.elemento_id, e.item])).toEqual([
       ['a1', 1],
       ['a1', 2],
     ])
+  })
+
+  it('lote de NA: o lote diz que gravou NA (um dos dois por lote)', () => {
+    const lote = { lote_id: 'L2' }
+    const d = dados([ev('a1', 'alv1', 1, 'NA', '2026-11-29T16:00:00Z', lote), ev('a3', 'alv1', 1, 'NA', '2026-11-29T16:00:00Z', lote)])
+    const [l] = lotesDaObra(d.eventosDe)
+    expect(l).toMatchObject({ resultados: ['NA'], locais: 2, marcacoes: 2 })
+    // o plano é o mesmo para C e NA: só os itens vazios; o item que o lote de NA marcou não entra de novo
+    const locais = montarArvore(d, ALV1, grupo).flatMap((p) => p.grupos.flatMap((g) => g.locais))
+    const plano = planoDoLote(locais.filter((x) => x.id === 'a1'), new Set([1, 2]), (id) => d.eventosDe.get(id) ?? [])
+    expect(plano.porLocal.map((x) => x.itens)).toEqual([[2]])
+  })
+
+  it('em lote só o engenheiro (gestor ou admin), decisão de 29/11', () => {
+    expect(podeConferirEmLote('gestor')).toBe(true)
+    expect(podeConferirEmLote('admin')).toBe(true)
+    expect(podeConferirEmLote('campo')).toBe(false)
+    expect(podeConferirEmLote('leitura')).toBe(false)
+    expect(podeConferirEmLote(undefined)).toBe(false)
   })
 
   it('só com a chave, em tela de PC e para gestor ou admin', () => {

@@ -10,3 +10,14 @@ export const FVS_PC_LIGADO = import.meta.env.VITE_TESTE_MODULOS_FORA_DO_MENU ===
 export const ehGestorDaObra = (papel: PapelNaObra | undefined): boolean => papel === 'admin' || papel === 'gestor'
 
 export const fvsPcParaQuem = (papel: PapelNaObra | undefined, telaDePc: boolean, ligado = FVS_PC_LIGADO): boolean => ligado && telaDePc && ehGestorDaObra(papel)
+
+/**
+ * Quem confere em lote (decisão do Nicolas, 29/11/2026: "Segue as sugestões"): só o engenheiro, que é gestor
+ * (ou admin) da obra. Campo e leitura, não. A tela confere antes de gravar; o registro diz que foi em lote
+ * (lote_id). Em lote só C ou NA, nunca os dois no mesmo item; reprovação nunca em lote.
+ */
+export const podeConferirEmLote = (papel: PapelNaObra | undefined): boolean => ehGestorDaObra(papel)
+
+/** O que um lote grava: conforme ou não se aplica. NC nunca. */
+export type ResultadoDoLote = 'C' | 'NA'
+export const ROTULO_DO_LOTE: Record<ResultadoDoLote, string> = { C: 'conforme (C)', NA: 'não se aplica (NA)' }

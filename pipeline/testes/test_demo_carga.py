@@ -40,7 +40,11 @@ class Travas(unittest.TestCase):
     def test_so_o_servidor_de_testes(self):
         self.assertEqual(carga.conferir_url("https://tbscnqazrveiaoqgpgxs.supabase.co/"), carga.URL_TESTES)
         for url in ("https://zktsuwxgvvyufuihkndj.supabase.co", "https://outro.supabase.co",
-                    "https://tbscnqazrveiaoqgpgxs.supabase.co.exemplo.invalid", "http://127.0.0.1:54321"):
+                    "https://tbscnqazrveiaoqgpgxs.supabase.co.exemplo.invalid", "http://127.0.0.1:54321",
+                    # 29/11: "%" no host (o urllib decodifica), usuário, barra invertida, caminho
+                    "https://zktsuwxgvvyufuihkndj%2esupabase.co", "https://%7aktsuwxgvvyufuihkndj.supabase.co",
+                    "https://u@tbscnqazrveiaoqgpgxs.supabase.co", "https://tbscnqazrveiaoqgpgxs.supabase.co\\@x",
+                    "https://tbscnqazrveiaoqgpgxs.supabase.co/rest/v1", "http://tbscnqazrveiaoqgpgxs.supabase.co"):
             with self.assertRaises(carga.ErroCarga, msg=url):
                 carga.conferir_url(url)
 

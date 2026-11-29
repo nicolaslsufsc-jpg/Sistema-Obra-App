@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Linha } from '../nucleo/banco_local'
 import type { Empresa } from './dados'
-import { aplicarCorrecoesEmpresas, aplicarCorrecoesEntregas, correcaoDaEntrega, pessoaPeloNome, pessoasVigentes } from './cadastros'
+import { aplicarCorrecoesEmpresas, aplicarCorrecoesEntregas, correcaoDaEntrega, nomeDeQuem, pessoaPeloNome, pessoasVigentes } from './cadastros'
 import { pessoasDaEmpresa } from './entregar'
 
 const l = (x: Record<string, unknown>) => x as unknown as Linha
@@ -85,5 +85,59 @@ describe('liga e desliga (CADASTROS_LIGADOS)', () => {
     expect(cadastrosVisiveis(true, 'gestor')).toBe(true)
     expect(cadastrosVisiveis(false, 'gestor')).toBe(false)
     expect(cadastrosVisiveis(true, 'campo')).toBe(false)
+  })
+})
+
+describe('nome de quem corrigiu (perfis guardados no aparelho)', () => {
+  const nomes = new Map([
+    ['u1', 'Gestor Exemplo'],
+    ['u2', 'Engenheira Exemplo'],
+  ])
+  it('mostra o nome do perfil; o próprio usuário ganha "(você)"', () => {
+    expect(nomeDeQuem('u2', nomes, 'u1')).toBe('Engenheira Exemplo')
+    expect(nomeDeQuem('u1', nomes, 'u1')).toBe('Gestor Exemplo (você)')
+  })
+  it('sem o nome guardado (sem internet desde sempre), volta ao "você" / "outra pessoa"', () => {
+    expect(nomeDeQuem('u1', undefined, 'u1')).toBe('você')
+    expect(nomeDeQuem('u9', nomes, 'u1')).toBe('outra pessoa')
+    expect(nomeDeQuem(null, nomes, 'u1')).toBe('outra pessoa')
+  })
+})
+
+describe('dado ruim do servidor: cadeia que aponta para si ou em círculo (revisor, 29/11)', () => {
+  const l = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ id, empresa_id: 'alfa', nome: id, criado_em_dispositivo: '2026-11-29T10:00:00Z', ...extra }) as unknown as Linha
+  it('pessoasVigentes termina: linha que aponta para si some; círculo sem ponta não vira pessoa nem trava', () => {
+    const vigentes = pessoasVigentes([
+      l('a', { substitui_id: 'a' }), // aponta para si
+      l('b', { substitui_id: 'c' }), // b ↔ c
+      l('c', { substitui_id: 'b' }),
+      l('d'), // normal
+      l('e', { substitui_id: 'f' }), // e → f → g → f (laço no meio)
+      l('f', { substitui_id: 'g' }),
+      l('g', { substitui_id: 'f' }),
+    ])
+    expect(vigentes.map((p) => p.id)).toEqual(['d', 'e'])
+    expect(vigentes.find((p) => p.id === 'e')!.cadeia.map((x) => x.id)).toEqual(['g', 'f', 'e'])
+  })
+  it('aplicarCorrecoes* não seguem a cadeia: correção em círculo só vale a mais nova', () => {
+    const corr = [
+      { id: 'c1', entrega_id: 'e1', anulada: true, substitui_id: 'c2', criado_em_dispositivo: '2026-11-29T10:00:00Z' },
+      { id: 'c2', entrega_id: 'e1', anulada: false, empresa_id: 'beta', substitui_id: 'c1', criado_em_dispositivo: '2026-11-29T11:00:00Z' },
+      { id: 'c3', entrega_id: 'e2', anulada: true, substitui_id: 'c3', criado_em_dispositivo: '2026-11-29T10:00:00Z' },
+    ] as unknown as Linha[]
+    const eventos = [
+      { id: 'e1', tipo: 'entrega', empresa_id: 'alfa' },
+      { id: 'e2', tipo: 'entrega', empresa_id: 'alfa' },
+    ] as unknown as Linha[]
+    const saida = aplicarCorrecoesEntregas(eventos, corr)
+    expect(saida.map((e) => [e.id, e.empresa_id, !!e.apagado])).toEqual([
+      ['e1', 'beta', false],
+      ['e2', 'alfa', true],
+    ])
+    const empresas = aplicarCorrecoesEmpresas([{ id: 'alfa', nome: 'Alfa', ativa: true } as Empresa], [
+      { id: 'k1', empresa_id: 'alfa', nome: 'Alfa Ltda', ativa: true, substitui_id: 'k1', criado_em_dispositivo: '2026-11-29T10:00:00Z' } as unknown as Linha,
+    ])
+    expect(empresas[0].nome).toBe('Alfa Ltda')
   })
 })

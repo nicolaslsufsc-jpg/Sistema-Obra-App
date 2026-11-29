@@ -4,7 +4,8 @@
 //
 // - Árvore: pavimento → grupo (apartamento ou área comum nos ambientes; o tipo de peça na estrutura) → local,
 //   com a situação de cada local na ficha escolhida e a conta de cada nível.
-// - Lote: só o "conforme" (C), só nos itens ainda sem marcação; item com NC ou já marcado fica como está.
+// - Lote: "conforme" (C) ou "não se aplica" (NA), um dos dois por lote (decisão de 29/11), só nos itens ainda
+//   sem marcação; item com NC ou já marcado fica como está. Reprovação nunca em lote.
 //   Local com ficha aberta do sistema oficial fica de fora (a marcação dele vai na ficha aberta, pela planta).
 // - Lotes da obra: os registros com o mesmo lote_id, de quem e quando; desfazer o lote inteiro é gravar um
 //   registro novo vazio em cada item que ainda está como o lote deixou (desfazerLote).
@@ -102,7 +103,8 @@ export function montarArvore(
     const daFicha = doApp.filter((e) => e.ficha_id === ficha.id)
     const ult = ultimosPorItem(daFicha)
     let ultima: EventoFvs | null = null
-    for (const e of ult.values()) if (!ultima || e.criado_em_dispositivo > ultima.criado_em_dispositivo) ultima = e
+    // a marcação vigente mais nova (item desmarcado depois não conta como "última marcação")
+    for (const e of ult.values()) if (e.resultado && (!ultima || e.criado_em_dispositivo > ultima.criado_em_dispositivo)) ultima = e
     const local: LocalNaArvore = {
       id: p.id,
       nome: nomeDe(p),
@@ -111,7 +113,7 @@ export function montarArvore(
       situacao: situacaoDaPeca(ficha, daFicha, undefined, DO_CONCRETO.has(p.tipo) ? dados.concretadas.has(p.id) : undefined),
       vazios: ficha.itens.filter((i) => !ult.get(i.n)?.resultado).length,
       comFichaAberta: (dados.fichasCampoDe.get(p.id)?.length ?? 0) > 0,
-      ultima: ultima?.resultado ? ultima : null,
+      ultima,
     }
     const nomeDoGrupo = p.tipo === 'A' ? (grupoDe(p.id) ?? 'Ambientes sem apartamento') : (PLURAL[p.tipo] ?? p.tipo)
     let grupos = porPavimento.get(p.pavimento_id)
@@ -135,7 +137,7 @@ export function montarArvore(
 }
 
 export interface PlanoDoLote {
-  /** local → os itens que o lote vai marcar com C */
+  /** local → os itens que o lote vai marcar (com C ou NA) */
   porLocal: Array<{ local: LocalNaArvore; itens: number[] }>
   /** quantas marcações o lote grava */
   marcacoes: number
@@ -145,7 +147,7 @@ export interface PlanoDoLote {
 }
 
 /**
- * O que o lote vai fazer: C nos itens escolhidos que ainda estão sem marcação, em cada local escolhido.
+ * O que o lote vai fazer: C (ou NA) nos itens escolhidos que ainda estão sem marcação, em cada local escolhido.
  * `itens`: os números dos itens (da ficha vigente; o local numa revisão antiga usa os itens dela com o mesmo
  * número). Item com NC, C ou NA já marcado fica como está.
  */
@@ -177,6 +179,8 @@ export interface LoteDaObra {
   locais: number
   /** marcações com resultado (C ou NA) que o lote gravou */
   marcacoes: number
+  /** o que o lote gravou: C, NA (ou os dois, nos lotes do pincel antigos) */
+  resultados: Array<'C' | 'NA'>
   /** as marcações do lote que ainda valem (nenhuma outra mais nova no item): é o que o "Desfazer" limpa */
   vigentes: EventoFvs[]
   /** o lote já foi desfeito (houve registro vazio com o mesmo lote) */
@@ -211,6 +215,7 @@ export function lotesDaObra(eventosDe: ReadonlyMap<string, readonly EventoFvs[]>
       fichaIds: [...new Set(marcados.map((e) => e.ficha_id))],
       locais: new Set(marcados.map((e) => local.get(e.id))).size,
       marcacoes: marcados.length,
+      resultados: (['C', 'NA'] as const).filter((r) => marcados.some((e) => e.resultado === r)),
       vigentes,
       desfeito: eventos.some((e) => !e.resultado),
     })

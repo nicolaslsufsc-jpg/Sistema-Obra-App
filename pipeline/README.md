@@ -41,9 +41,11 @@ O app (VIGA) não entra no Autodoc: quem exporta é a pessoa, com o login dela. 
 ### Passo 2: importar e relatar (`importar_lista.py`)
 
 ```
-py pipeline/projetos/importar_lista.py EXE --pasta "C:\...\Exportacoes_Sistema_Obra\autodoc"
-py pipeline/projetos/importar_lista.py EXE --csv "C:\...\05_revisoes_vigentes_autodoc_2026-11-03.csv"
+py pipeline/projetos/importar_lista.py EXE --pasta "C:\...\Exportacoes_Sistema_Obra\autodoc" --oficial
+py pipeline/projetos/importar_lista.py EXE --csv "C:\...\05_revisoes_vigentes_autodoc_2026-11-03.csv" --oficial
 ```
+
+Servidor (desde 29/11/2026): sem `--url` nem `--oficial` o script para. `--url` só aceita o servidor de testes. `--oficial` grava no servidor da obra e pede para digitar o endereço dele; numa rodada agendada (`--sem-perguntar`), `--oficial --confirmo-oficial <host do servidor da obra>`. O mesmo vale para `publicar_planta.py`, `publicar_fichas.py`, `publicar_historico.py` e `publicar_demo.py`.
 
 Com `--pasta`, usa o CSV mais novo com esse nome; se não for de hoje, para (ou `--aceitar-antiga`). Na primeira vez pede o e-mail e o código do app. Com `--sem-perguntar` o script nunca pergunta nada, para rodar agendado.
 

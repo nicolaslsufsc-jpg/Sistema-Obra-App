@@ -12,13 +12,14 @@
 import { useMemo, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { podeRegistrar, registrarDevolucao } from '../dados'
-import { agruparPranchas, copiasEmCampo, gruposATrocar, porEmpresa, quemTemOQue, rotuloDeQuem, type CopiaEmCampo, type Grupo } from '../abas'
+import { agruparPranchas, copiasDaFicha, copiasEmCampo, gruposATrocar, porEmpresa, quemTemOQue, rotuloDeQuem, type CopiaEmCampo, type Grupo } from '../abas'
 import { normalizar } from '../regras'
 import type { Contexto, TelaProjetos } from './ModuloProjetos'
 import { tocavel } from './baseComum'
 import { Campo, dataBR, plural, rotuloRevisao, Topo } from './comum'
 import { FaixaAutodoc } from './FaixaAutodoc'
 import { ListaEntregas } from './TelaEntregas'
+import { usarBase } from './baseComum'
 import { AbaCadastros, cadastrosVisiveis, usarTelaDePC } from './TelaCadastros'
 import '../../telas/cabecalho.css'
 
@@ -43,7 +44,10 @@ const MAIS: { rotulo: string; tela: TelaProjetos }[] = [
 
 export function TelaAbas({ ctx, aoSair, aba, grupo }: { ctx: Contexto; aoSair: () => void; aba: AbaProjetos; grupo?: string }) {
   const { dados, obra, trocar, voltar } = ctx
-  const copias = useMemo(() => copiasEmCampo(dados), [dados])
+  // a ficha importada no aparelho entra nas contas (29/11): mesma regra do canteiro, só sem entregas no servidor
+  const { cruzadas } = usarBase(ctx)
+  const ficha = useMemo(() => copiasDaFicha(dados, cruzadas ?? []), [dados, cruzadas])
+  const copias = useMemo(() => [...copiasEmCampo(dados), ...ficha.copias], [dados, ficha])
   const grupos = useMemo(() => agruparPranchas(dados, copias), [dados, copias])
   // Cadastros (pedido de 29/11): só no computador e só para o gestor
   const pc = usarTelaDePC()
@@ -68,6 +72,12 @@ export function TelaAbas({ ctx, aoSair, aba, grupo }: { ctx: Contexto; aoSair: (
       </header>
 
       {!ctx.semConta && <FaixaAutodoc obraId={obra.id} />}
+      {ficha.copias.length + ficha.semPrancha > 0 && (
+        <p class="discreto pj-ab-ficha" data-testid="abas-ficha">
+          {plural(ficha.copias.length, 'cópia vem', 'cópias vêm')} da ficha importada neste aparelho
+          {ficha.semPrancha > 0 ? `; ${plural(ficha.semPrancha, 'cópia não achou', 'cópias não acharam')} a prancha e não entra${ficha.semPrancha > 1 ? 'm' : ''} nas contas` : ''}.
+        </p>
+      )}
 
       <nav class="pj-abas pj-ab-abas" aria-label="O que fazer">
         {abas.map((a) => (
@@ -249,11 +259,11 @@ function AbaQuem({ ctx, copias }: { ctx: Contexto; copias: CopiaEmCampo[] }) {
                       {g.titulo} <span class="discreto">· {g.copias.length}</span>
                       {g.velhas > 0 && <span class="pj-ab-conta velha">{plural(g.velhas, 'velha', 'velhas')}</span>}
                     </span>
-                    {registra && (
+                    {registra && g.copias.some((c) => !c.daFicha) && (
                       <button
                         type="button"
                         class="pj-ab-botao-linha"
-                        onClick={() => ctx.ir({ nome: 'retirar-lote', entregas: g.copias.map((c) => c.entrega.id), titulo: `${rotuloDeQuem(p)} · ${g.titulo}` })}
+                        onClick={() => ctx.ir({ nome: 'retirar-lote', entregas: g.copias.filter((c) => !c.daFicha).map((c) => c.entrega.id), titulo: `${rotuloDeQuem(p)} · ${g.titulo}` })}
                       >
                         Devolução
                       </button>
@@ -298,9 +308,13 @@ function GrupoTrocar({ ctx, g }: { ctx: Contexto; g: Grupo }) {
   if (porQuem.size === 0) return <p class="pj-vazio">Nenhuma cópia velha neste grupo</p>
   return (
     <>
-      <p class="discreto">Para cada pessoa: retire as cópias velhas e entregue a revisão em vigor.</p>
+      <p class="discreto">Para cada pessoa: Trocar registra a volta das velhas e a entrega da revisão em vigor, com uma assinatura.</p>
       {[...porQuem.values()].map((cs) => {
         const novas = [...new Set(cs.filter((c) => c.vigente).map((c) => c.documento.id))]
+        // só as entregas do app voltam pelo app; as da ficha importada se marcam na ficha (Mais › Canteiro)
+        const doApp = cs.filter((c) => !c.daFicha).map((c) => c.entrega.id)
+        const daFicha = cs.length - doApp.length
+        const empresaId = dados.empresaPorId.has(cs[0].empresaId) ? cs[0].empresaId : undefined
         return (
           <article key={cs[0].empresaId + cs[0].colaborador} class="pj-ab-empresa com-velha" data-testid="abas-trocar-pessoa">
             <h3>
@@ -321,15 +335,46 @@ function GrupoTrocar({ ctx, g }: { ctx: Contexto; g: Grupo }) {
             </ul>
             {registra && (
               <div class="pj-ab-acoes">
-                <button type="button" data-testid="abas-retirar-lote" onClick={() => ctx.ir({ nome: 'retirar-lote', entregas: cs.map((c) => c.entrega.id), titulo: `${rotuloDeQuem(cs[0])} · ${g.titulo}` })}>
-                  Retirar {plural(cs.length, 'cópia velha', 'cópias velhas')}
-                </button>
-                {novas.length > 0 && (
-                  <button type="button" class="principal" data-testid="abas-entregar-nova" onClick={() => ctx.ir({ nome: 'entregar', documentoId: novas[0], outras: novas.slice(1), empresaId: cs[0].empresaId || undefined })}>
-                    Entregar a nova ({novas.length})
-                  </button>
+                {novas.length > 0 ? (
+                  <>
+                    {/* troca (Nicolas, 29/11/2026): retira a velha e entrega a nova na mesma hora, uma assinatura */}
+                    <button
+                      type="button"
+                      class="principal"
+                      data-testid="abas-trocar"
+                      onClick={() =>
+                        ctx.ir({
+                          nome: 'entregar',
+                          documentoId: novas[0],
+                          outras: novas.slice(1),
+                          empresaId,
+                          colaborador: cs[0].colaborador || undefined,
+                          devolver: doApp,
+                        })
+                      }
+                    >
+                      {doApp.length ? `Trocar ${plural(cs.length, 'cópia', 'cópias')}` : `Entregar a nova (${novas.length})`}
+                    </button>
+                    {doApp.length > 0 && (
+                      <button type="button" class="pj-ab-so-retirar" data-testid="abas-retirar-lote" onClick={() => ctx.ir({ nome: 'retirar-lote', entregas: doApp, titulo: `${rotuloDeQuem(cs[0])} · ${g.titulo}` })}>
+                        Só retirar
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  // prancha que saiu de uso: não há nova para entregar, só retirar
+                  doApp.length > 0 && (
+                    <button type="button" data-testid="abas-retirar-lote" onClick={() => ctx.ir({ nome: 'retirar-lote', entregas: doApp, titulo: `${rotuloDeQuem(cs[0])} · ${g.titulo}` })}>
+                      Retirar {plural(doApp.length, 'cópia velha', 'cópias velhas')}
+                    </button>
+                  )
                 )}
               </div>
+            )}
+            {daFicha > 0 && (
+              <p class="discreto" data-testid="abas-troca-ficha">
+                {plural(daFicha, 'cópia é', 'cópias são')} da ficha importada: a volta se marca na ficha (Mais › Canteiro).
+              </p>
             )}
           </article>
         )

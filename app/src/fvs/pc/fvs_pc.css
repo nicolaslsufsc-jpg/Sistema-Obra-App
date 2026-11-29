@@ -225,3 +225,229 @@
   gap: 12px;
   margin-top: 16px;
 }
+.fp-resultado {
+  display: flex;
+  gap: 20px;
+  border: 1px solid var(--fv-ln);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0 12px;
+}
+.fp-resultado label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 15px;
+}
+.fp-resultado input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+/* abas: Por local e lote · Fichas · Documentos */
+.fp-abas {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--fv-ln2);
+  margin: 0 0 12px;
+}
+.fp-abas button {
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  padding: 8px 16px;
+  font-weight: 600;
+  min-height: 0;
+}
+.fp-abas button.on {
+  border-color: var(--fv-ln2);
+  background: var(--fundo-ffffff);
+  margin-bottom: -1px;
+}
+/* editor de fichas */
+.fp-copia {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fv-ln2);
+  background: var(--fv-nabg);
+  font-size: 14px;
+}
+.fp-fichas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.fp-fichas button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  padding: 6px 8px;
+  min-height: 0;
+}
+.fp-fichas button.on {
+  background: var(--fv-nabg);
+}
+.fp-fichas span {
+  font-size: 13px;
+  color: var(--fv-na);
+}
+.fp-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  margin: 8px 0;
+}
+.fp-itens-ed {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.fp-itens-ed li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--fv-ln);
+}
+.fp-n-item {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  padding-top: 8px;
+  text-align: right;
+}
+.fp-campos {
+  display: grid;
+  grid-template-columns: minmax(100px, 160px) 1fr;
+  gap: 4px;
+}
+.fp-campos textarea {
+  grid-column: 1 / -1;
+  resize: vertical;
+}
+.fp-campos input,
+.fp-campos textarea,
+.fp-campo input,
+.fp-campo textarea {
+  min-height: 0;
+  padding: 6px 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.fp-botoes-item {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.fp-botoes-item button {
+  min-height: 0;
+  padding: 4px 8px;
+}
+.fp-tirados {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.fp-mudancas,
+.fp-problemas,
+.fp-revisoes {
+  padding-left: 18px;
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+.fp-problemas {
+  color: var(--fv-nc);
+}
+.fp-revisoes li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+/* documentos: pastas e emitidos */
+.fp-subabas {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.fp-subabas button {
+  min-height: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--fv-ln2);
+  background: none;
+  font-weight: 600;
+}
+.fp-subabas button.on {
+  background: var(--fv-nabg);
+}
+.fp-grade-2 {
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+}
+.fp-raiz {
+  margin: 4px;
+}
+.fp-pasta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+}
+.fp-pasta.on {
+  background: var(--fv-nabg);
+}
+.fp-arvore li .fp-pasta {
+  font-weight: 400;
+}
+.fp-docs-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.fp-docs-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--fv-ln);
+}
+.fp-docs-lista button {
+  min-height: 0;
+  padding: 4px 12px;
+}
+.fp-docs-acoes {
+  display: flex;
+  gap: 6px;
+}
+.fp-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 12px;
+}
+.fp-filtros select,
+.fp-filtros input {
+  min-height: 0;
+  padding: 4px 8px;
+}
+.fp-docs .fp-tabela th {
+  white-space: nowrap;
+}

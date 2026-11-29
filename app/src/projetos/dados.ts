@@ -6,7 +6,7 @@ import { sincronizador } from '../nucleo/servicos'
 import { cargaInicial, compararVigencia, dataLocal, escritorioPorDocumento, normalizar, revisaoNova, situacoes, vigentePorDocumento, type Situacao } from './regras'
 import { CADASTROS_LIGADOS, TABELAS_PROJETOS } from './tabelas'
 import { nomeSemCaixaAlta } from './canteiro'
-import { aplicarCorrecoesEmpresas, aplicarCorrecoesEntregas, pessoasVigentes, type Pessoa } from './cadastros'
+import { aplicarCorrecoesEmpresas, aplicarCorrecoesEntregas, nomesGuardados, pessoasVigentes, type Pessoa } from './cadastros'
 
 export { TABELAS_PROJETOS }
 
@@ -56,6 +56,8 @@ export interface DadosProjetos {
   correcoesEntregas?: Linha[]
   /** os eventos como foram registrados, antes das correções (a tela de correção mostra os dois) */
   eventosOriginais?: Linha[]
+  /** nome de cada pessoa (perfis.nome) guardado no aparelho, para mostrar quem corrigiu */
+  nomePorUsuario?: Map<string, string>
 }
 
 const texto = (v: unknown): string => (v === null || v === undefined ? '' : String(v))
@@ -75,7 +77,7 @@ function agrupar<T>(itens: readonly T[], chave: (t: T) => string): Map<string, T
 /** Lê tudo do módulo na obra (o que já foi baixado + o que foi registrado aqui). */
 export async function carregar(obraId: string, hoje = dataLocal(new Date()), cadastros = CADASTROS_LIGADOS): Promise<DadosProjetos> {
   const vazio = Promise.resolve([] as Linha[])
-  const [docs, revs, emps, escr, distOriginal, pes, cEmp, cEnt] = await Promise.all([
+  const [docs, revs, emps, escr, distOriginal, pes, cEmp, cEnt, nomes] = await Promise.all([
     sincronizador.linhas('documentos', obraId),
     sincronizador.linhas('revisoes', obraId),
     sincronizador.linhas('empresas', obraId),
@@ -85,6 +87,7 @@ export async function carregar(obraId: string, hoje = dataLocal(new Date()), cad
     cadastros ? sincronizador.linhas('pessoas_obra', obraId) : vazio,
     cadastros ? sincronizador.linhas('empresas_correcoes', obraId) : vazio,
     cadastros ? sincronizador.linhas('distribuicao_correcoes', obraId) : vazio,
+    cadastros ? nomesGuardados() : Promise.resolve(new Map<string, string>()),
   ])
   // a entrega corrigida vale com os dados certos; a anulada sai das contas (a original continua guardada)
   const dist = cadastros ? aplicarCorrecoesEntregas(distOriginal, cEnt) : distOriginal
@@ -130,7 +133,7 @@ export async function carregar(obraId: string, hoje = dataLocal(new Date()), cad
     situacoes: sit,
     situacoesDe: agrupar(sit, (s) => s.documento_id),
     escritorio: escritorioPorDocumento(escr),
-    ...(cadastros ? { pessoas: pessoasVigentes(pes), correcoesEmpresas: cEmp, correcoesEntregas: cEnt, eventosOriginais: distOriginal } : {}),
+    ...(cadastros ? { pessoas: pessoasVigentes(pes), correcoesEmpresas: cEmp, correcoesEntregas: cEnt, eventosOriginais: distOriginal, nomePorUsuario: nomes } : {}),
   }
 }
 

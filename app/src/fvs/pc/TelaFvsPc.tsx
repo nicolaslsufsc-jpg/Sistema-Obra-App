@@ -12,7 +12,10 @@ import { nomeDaPeca } from '../comodos'
 import { ROTULO_SITUACAO, type Situacao } from '../situacao'
 import type { ContextoFvs } from '../telas/ModuloFvs'
 import { fichaLembrada, lembrarFicha } from '../ficha_lembrada'
+import { podeConferirEmLote, ROTULO_DO_LOTE, type ResultadoDoLote } from './ligado'
 import { fichasVigentes, lotesDaObra, montarArvore, planoDoLote, type Contagem, type LocalNaArvore, type LoteDaObra, type PlanoDoLote } from './arvore'
+import { DocumentosFvs } from './DocumentosFvs'
+import { EditorFichas } from './EditorFichas'
 import '../../telas/cabecalho.css'
 import './fvs_pc.css'
 
@@ -53,11 +56,19 @@ function Escolha({ ids, escolhidos, trocar, rotulo }: { ids: readonly string[]; 
   )
 }
 
-type Pergunta = { tipo: 'lote'; plano: PlanoDoLote; itens: string[] } | { tipo: 'desfazer'; lote: LoteDaObra }
+type Aba = 'locais' | 'fichas' | 'documentos'
+const ABAS: ReadonlyArray<readonly [Aba, string]> = [
+  ['locais', 'Por local e lote'],
+  ['fichas', 'Fichas'],
+  ['documentos', 'Documentos'],
+]
+
+type Pergunta = { tipo: 'lote'; plano: PlanoDoLote; itens: string[]; resultado: ResultadoDoLote } | { tipo: 'desfazer'; lote: LoteDaObra }
 
 export function TelaFvsPc({ ctx }: { ctx: ContextoFvs }) {
   const { props, voltar } = ctx
   const [dados, setDados] = useState<DadosFvs>(ctx.dados)
+  const [aba, setAba] = useState<Aba>('locais')
   const fichas = useMemo(() => fichasVigentes(dados.fichas).filter((f) => f.aplica_a.length), [dados.fichas])
   const [codigo, setCodigo] = useState(() => {
     const l = fichaLembrada(props.obra.id)
@@ -72,6 +83,8 @@ export function TelaFvsPc({ ctx }: { ctx: ContextoFvs }) {
   const [pergunta, setPergunta] = useState<Pergunta | null>(null)
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null)
   const [gravando, setGravando] = useState(false)
+  // só o engenheiro (gestor ou admin) confere em lote (29/11); a tela já só abre para ele, e confere de novo aqui
+  const loteLiberado = podeConferirEmLote(props.obra.papel)
   const lotes = useMemo(() => lotesDaObra(dados.eventosDe).slice(0, 20), [dados])
 
   const itensDaFicha = ficha?.itens.filter((i) => !i.parte) ?? []
@@ -120,18 +133,19 @@ export function TelaFvsPc({ ctx }: { ctx: ContextoFvs }) {
     const locais = [...escolhidos].map((i) => localPorId.get(i)).filter((l): l is LocalNaArvore => !!l)
     const plano = planoDoLote(locais, itensEscolhidos, eventosDe)
     const titulos = itensDaFicha.filter((i) => itensEscolhidos.has(i.n)).map((i) => `${i.n}. ${i.titulo}`)
-    setPergunta({ tipo: 'lote', plano, itens: titulos })
+    setPergunta({ tipo: 'lote', plano, itens: titulos, resultado: 'C' })
   }
 
-  const gravarLote = async (plano: PlanoDoLote) => {
+  const gravarLote = async (plano: PlanoDoLote, resultado: ResultadoDoLote) => {
+    if (!loteLiberado) return
     setGravando(true)
     try {
       const lote = crypto.randomUUID()
       const pecas = plano.porLocal.map(({ local }) => ({ id: local.id, ficha: local.ficha, eventos: eventosDe(local.id) }))
-      const gravados = await marcarLote(c, pecas, null, 'C', lote, undefined, itensEscolhidos)
+      const gravados = await marcarLote(c, pecas, null, resultado, lote, undefined, itensEscolhidos)
       setDados(await ctx.recarregar())
       setEscolhidos(new Set())
-      setMsg({ texto: `Lote gravado: ${gravados.length} ${gravados.length === 1 ? 'marcação' : 'marcações'} C em ${plano.porLocal.length} ${plano.porLocal.length === 1 ? 'local' : 'locais'}.` })
+      setMsg({ texto: `Lote gravado: ${gravados.length} ${gravados.length === 1 ? 'marcação' : 'marcações'} ${resultado} em ${plano.porLocal.length} ${plano.porLocal.length === 1 ? 'local' : 'locais'}.` })
     } catch (e) {
       setMsg({ texto: textoDoErroDeGravacao(e), erro: true })
     } finally {
@@ -164,241 +178,268 @@ export function TelaFvsPc({ ctx }: { ctx: ContextoFvs }) {
         </button>
         <div class="so-cab-titulo">
           <h1>FVS no computador</h1>
-          <p class="discreto">Protótipo · a obra por local e a conferência em lote</p>
+          <p class="discreto">A obra por local, a conferência em lote, as fichas e os documentos</p>
         </div>
       </header>
 
-      <div class="fp-barra-topo">
-        <label>
-          Ficha{' '}
-          <select data-testid="fvs-pc-ficha" value={codigo} onChange={(ev) => trocarFicha((ev.target as HTMLSelectElement).value)}>
-            {fichas.map((f) => (
-              <option key={f.codigo} value={f.codigo}>
-                {f.codigo} · {f.titulo} (rev. {f.revisao})
-              </option>
-            ))}
-          </select>
-        </label>
-        <span class="fp-legenda">
-          {ORDEM.map((s) => (
-            <span key={s}>
-              <i class={`s-${s}`} /> {ROTULO_SITUACAO[s]}
-            </span>
-          ))}
-        </span>
-      </div>
-      {msg && (
-        <p class={msg.erro ? 'erro' : 'fp-ok'} role="status" data-testid="fvs-pc-aviso">
-          {msg.texto}
-        </p>
-      )}
-
-      <div class="fp-grade">
-        <nav class="fp-arvore" aria-label="A obra por local" data-testid="fvs-pc-arvore">
-          {arvore.length === 0 && <p class="discreto">Nenhum local desta ficha neste aparelho.</p>}
-          {arvore.map((p) => {
-            const idsPav = p.grupos.flatMap((g) => g.locais.map((l) => l.id))
-            return (
-              <details key={p.id} open data-testid="fvs-pc-pavimento">
-                <summary class={foco === p.id ? 'on' : ''} onClick={() => setFoco(p.id)}>
-                  <Escolha ids={idsPav} escolhidos={escolhidos} trocar={trocar} rotulo={`Escolher ${p.nome} inteiro`} />
-                  <span class="fp-nome">{p.nome}</span>
-                  <Numeros c={p.conta} />
-                  <Barra c={p.conta} />
-                </summary>
-                {p.grupos.map((g) => (
-                  <details key={g.chave} data-testid="fvs-pc-grupo" data-grupo={g.nome}>
-                    <summary class={foco === g.chave ? 'on' : ''} onClick={() => setFoco(g.chave)}>
-                      <Escolha ids={g.locais.map((l) => l.id)} escolhidos={escolhidos} trocar={trocar} rotulo={`Escolher ${g.nome} inteiro`} />
-                      <span class="fp-nome">{g.nome}</span>
-                      <Numeros c={g.conta} />
-                      <Barra c={g.conta} />
-                    </summary>
-                    <ul>
-                      {g.locais.map((l) => (
-                        <li key={l.id}>
-                          <label>
-                            <input type="checkbox" checked={escolhidos.has(l.id)} onChange={() => trocar([l.id], !escolhidos.has(l.id))} />
-                            <i class={`fp-ponto s-${l.situacao}`} aria-hidden="true" />
-                            <span class="fp-nome">{l.nome}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ))}
-              </details>
-            )
-          })}
-        </nav>
-
-        <section class="fp-meio" aria-label="Locais em foco">
-          {emFoco && (
-            <>
-              <h2>{emFoco.titulo}</h2>
-              <table class="fp-tabela" data-testid="fvs-pc-tabela">
-                <thead>
-                  <tr>
-                    <th scope="col">Local</th>
-                    <th scope="col">Grupo</th>
-                    <th scope="col">Situação</th>
-                    <th scope="col" class="fp-n">Sem marcação</th>
-                    <th scope="col">Última marcação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {emFoco.locais.map(({ l, grupo }) => (
-                    <tr key={l.id} class={escolhidos.has(l.id) ? 'on' : ''} data-testid="fvs-pc-linha">
-                      <td>
-                        <label>
-                          <input type="checkbox" checked={escolhidos.has(l.id)} onChange={() => trocar([l.id], !escolhidos.has(l.id))} /> {l.nome}
-                        </label>
-                      </td>
-                      <td>{grupo}</td>
-                      <td>
-                        <i class={`fp-ponto s-${l.situacao}`} aria-hidden="true" /> {ROTULO_SITUACAO[l.situacao]}
-                        {l.ficha.revisao !== ficha?.revisao && <span class="discreto"> · rev. {l.ficha.revisao}</span>}
-                        {l.comFichaAberta && <span class="discreto"> · ficha aberta</span>}
-                      </td>
-                      <td class="fp-n">{l.vazios}</td>
-                      <td>
-                        {l.ultima ? (
-                          <>
-                            {quem(l.ultima.usuario_id)}, {hora(l.ultima.criado_em_dispositivo)}
-                            {l.ultima.lote_id && <span class="fp-etiqueta">em lote</span>}
-                          </>
-                        ) : (
-                          <span class="discreto">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </section>
-
-        <aside class="fp-lado" aria-label="Conferir em lote">
-          <h2>Conferir em lote</h2>
-          <p data-testid="fvs-pc-escolhidos">
-            <b>{escolhidos.size}</b> {escolhidos.size === 1 ? 'local escolhido' : 'locais escolhidos'}
-          </p>
-          <p class="discreto">Em lote só o conforme (C), nos itens ainda sem marcação. Reprovação continua uma a uma, na planta, com o motivo.</p>
-          <fieldset class="fp-itens">
-            <legend>Itens</legend>
-            {etapas.map((et) => {
-              const ns = itensDaFicha.filter((i) => i.etapa === et).map((i) => i.n)
-              const todos = ns.every((n) => itensEscolhidos.has(n))
-              return (
-                <div key={et}>
-                  <label class="fp-etapa">
-                    <input type="checkbox" checked={todos} onChange={() => trocarItens(ns, !todos)} /> {et || 'Sem etapa'}
-                  </label>
-                  {itensDaFicha
-                    .filter((i) => i.etapa === et)
-                    .map((i) => (
-                      <label key={i.n} class="fp-item">
-                        <input type="checkbox" checked={itensEscolhidos.has(i.n)} onChange={() => trocarItens([i.n], !itensEscolhidos.has(i.n))} /> {i.n}. {i.titulo}
-                      </label>
-                    ))}
-                </div>
-              )
-            })}
-          </fieldset>
-          <button type="button" class="principal" data-testid="fvs-pc-lote" disabled={!escolhidos.size || !itensEscolhidos.size || gravando} onClick={pedirLote}>
-            Conferir em lote (C)…
+      <nav class="fp-abas" role="tablist" aria-label="FVS no computador">
+        {ABAS.map(([id, nome]) => (
+          <button key={id} type="button" role="tab" aria-selected={aba === id} class={aba === id ? 'on' : ''} data-testid={`fvs-pc-aba-${id}`} onClick={() => setAba(id)}>
+            {nome}
           </button>
-
-          <h2>Lotes da obra</h2>
-          {lotes.length === 0 && <p class="discreto">Nenhum lote ainda.</p>}
-          <ul class="fp-lotes" data-testid="fvs-pc-lotes">
-            {lotes.map((l) => (
-              <li key={l.id} data-testid="fvs-pc-lote-feito">
-                <b>
-                  Em lote por {quem(l.usuarioId)}, {hora(l.quando)}
-                </b>
-                <span class="discreto">
-                  {l.fichaIds.map((f) => dados.fichaPorId.get(f)?.codigo ?? '?').join(', ')} · {l.locais} {l.locais === 1 ? 'local' : 'locais'} · {l.marcacoes} {l.marcacoes === 1 ? 'marcação' : 'marcações'}
-                  {l.desfeito && ' · desfeito'}
+        ))}
+      </nav>
+      {aba === 'fichas' && <EditorFichas ctx={ctx} dados={dados} aoGravar={setDados} />}
+      {aba === 'documentos' && <DocumentosFvs ctx={ctx} dados={dados} />}
+      {aba === 'locais' && (
+        <>
+          <div class="fp-barra-topo">
+            <label>
+              Ficha{' '}
+              <select data-testid="fvs-pc-ficha" value={codigo} onChange={(ev) => trocarFicha((ev.target as HTMLSelectElement).value)}>
+                {fichas.map((f) => (
+                  <option key={f.codigo} value={f.codigo}>
+                    {f.codigo} · {f.titulo} (rev. {f.revisao})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span class="fp-legenda">
+              {ORDEM.map((s) => (
+                <span key={s}>
+                  <i class={`s-${s}`} /> {ROTULO_SITUACAO[s]}
                 </span>
-                {l.vigentes.length > 0 && (
-                  <button type="button" class="fv-link" data-testid="fvs-pc-desfazer" disabled={gravando} onClick={() => setPergunta({ tipo: 'desfazer', lote: l })}>
-                    Desfazer o lote ({l.vigentes.length})
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </div>
-
-      {pergunta && (
-        <div class="fp-fundo" role="dialog" aria-modal="true" aria-labelledby="fp-pergunta" data-testid="fvs-pc-confirmar">
-          <div class="fp-caixa">
-            {pergunta.tipo === 'lote' ? (
-              <>
-                <h2 id="fp-pergunta">Gravar C em lote?</h2>
-                <p>
-                  <b>{pergunta.plano.marcacoes}</b> {pergunta.plano.marcacoes === 1 ? 'marcação' : 'marcações'} em <b>{pergunta.plano.porLocal.length}</b>{' '}
-                  {pergunta.plano.porLocal.length === 1 ? 'local' : 'locais'}, na ficha {codigo}. Cada local ganha o seu registro, com a marca "em lote por {quem(props.usuario.id)}".
-                </p>
-                <details>
-                  <summary>Itens ({pergunta.itens.length})</summary>
-                  <ul>
-                    {pergunta.itens.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                </details>
-                <details>
-                  <summary>Locais ({pergunta.plano.porLocal.length})</summary>
-                  <ul>
-                    {pergunta.plano.porLocal.map(({ local, itens: ns }) => (
-                      <li key={local.id}>
-                        {local.nome}: {ns.length} {ns.length === 1 ? 'item' : 'itens'}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-                {pergunta.plano.comFichaAberta.length > 0 && (
-                  <p class="aviso">
-                    {pergunta.plano.comFichaAberta.length} com ficha aberta no sistema oficial {pergunta.plano.comFichaAberta.length === 1 ? 'fica' : 'ficam'} de fora: marque na planta.
-                  </p>
-                )}
-                {pergunta.plano.nadaAMarcar.length > 0 && (
-                  <p class="discreto">
-                    {pergunta.plano.nadaAMarcar.length} {pergunta.plano.nadaAMarcar.length === 1 ? 'local já tem' : 'locais já têm'} esses itens marcados e não {pergunta.plano.nadaAMarcar.length === 1 ? 'muda' : 'mudam'}.
-                  </p>
-                )}
-                <div class="fp-acoes">
-                  <button type="button" class="principal" data-testid="fvs-pc-gravar" disabled={!pergunta.plano.marcacoes || gravando} onClick={() => void gravarLote(pergunta.plano)}>
-                    Gravar C em {pergunta.plano.porLocal.length} {pergunta.plano.porLocal.length === 1 ? 'local' : 'locais'}
-                  </button>
-                  <button type="button" onClick={() => setPergunta(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 id="fp-pergunta">Desfazer o lote?</h2>
-                <p>
-                  Lote de {quem(pergunta.lote.usuarioId)}, {hora(pergunta.lote.quando)}: <b>{pergunta.lote.vigentes.length}</b> {pergunta.lote.vigentes.length === 1 ? 'item volta' : 'itens voltam'} a
-                  ficar sem marcação. Nada se apaga: fica um registro novo em cada item, com o mesmo lote.
-                </p>
-                <div class="fp-acoes">
-                  <button type="button" class="principal" data-testid="fvs-pc-desfazer-sim" disabled={gravando} onClick={() => void desfazer(pergunta.lote)}>
-                    Desfazer o lote
-                  </button>
-                  <button type="button" onClick={() => setPergunta(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              </>
-            )}
+              ))}
+            </span>
           </div>
-        </div>
+          {msg && (
+            <p class={msg.erro ? 'erro' : 'fp-ok'} role="status" data-testid="fvs-pc-aviso">
+              {msg.texto}
+            </p>
+          )}
+
+          <div class="fp-grade">
+            <nav class="fp-arvore" aria-label="A obra por local" data-testid="fvs-pc-arvore">
+              {arvore.length === 0 && <p class="discreto">Nenhum local desta ficha neste aparelho.</p>}
+              {arvore.map((p) => {
+                const idsPav = p.grupos.flatMap((g) => g.locais.map((l) => l.id))
+                return (
+                  <details key={p.id} open data-testid="fvs-pc-pavimento">
+                    <summary class={foco === p.id ? 'on' : ''} onClick={() => setFoco(p.id)}>
+                      <Escolha ids={idsPav} escolhidos={escolhidos} trocar={trocar} rotulo={`Escolher ${p.nome} inteiro`} />
+                      <span class="fp-nome">{p.nome}</span>
+                      <Numeros c={p.conta} />
+                      <Barra c={p.conta} />
+                    </summary>
+                    {p.grupos.map((g) => (
+                      <details key={g.chave} data-testid="fvs-pc-grupo" data-grupo={g.nome}>
+                        <summary class={foco === g.chave ? 'on' : ''} onClick={() => setFoco(g.chave)}>
+                          <Escolha ids={g.locais.map((l) => l.id)} escolhidos={escolhidos} trocar={trocar} rotulo={`Escolher ${g.nome} inteiro`} />
+                          <span class="fp-nome">{g.nome}</span>
+                          <Numeros c={g.conta} />
+                          <Barra c={g.conta} />
+                        </summary>
+                        <ul>
+                          {g.locais.map((l) => (
+                            <li key={l.id}>
+                              <label>
+                                <input type="checkbox" checked={escolhidos.has(l.id)} onChange={() => trocar([l.id], !escolhidos.has(l.id))} />
+                                <i class={`fp-ponto s-${l.situacao}`} aria-hidden="true" />
+                                <span class="fp-nome">{l.nome}</span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ))}
+                  </details>
+                )
+              })}
+            </nav>
+
+            <section class="fp-meio" aria-label="Locais em foco">
+              {emFoco && (
+                <>
+                  <h2>{emFoco.titulo}</h2>
+                  <table class="fp-tabela" data-testid="fvs-pc-tabela">
+                    <thead>
+                      <tr>
+                        <th scope="col">Local</th>
+                        <th scope="col">Grupo</th>
+                        <th scope="col">Situação</th>
+                        <th scope="col" class="fp-n">Sem marcação</th>
+                        <th scope="col">Última marcação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {emFoco.locais.map(({ l, grupo }) => (
+                        <tr key={l.id} class={escolhidos.has(l.id) ? 'on' : ''} data-testid="fvs-pc-linha">
+                          <td>
+                            <label>
+                              <input type="checkbox" checked={escolhidos.has(l.id)} onChange={() => trocar([l.id], !escolhidos.has(l.id))} /> {l.nome}
+                            </label>
+                          </td>
+                          <td>{grupo}</td>
+                          <td>
+                            <i class={`fp-ponto s-${l.situacao}`} aria-hidden="true" /> {ROTULO_SITUACAO[l.situacao]}
+                            {l.ficha.revisao !== ficha?.revisao && <span class="discreto"> · rev. {l.ficha.revisao}</span>}
+                            {l.comFichaAberta && <span class="discreto"> · ficha aberta</span>}
+                          </td>
+                          <td class="fp-n">{l.vazios}</td>
+                          <td>
+                            {l.ultima ? (
+                              <>
+                                {quem(l.ultima.usuario_id)}, {hora(l.ultima.criado_em_dispositivo)}
+                                {l.ultima.lote_id && <span class="fp-etiqueta">em lote</span>}
+                              </>
+                            ) : (
+                              <span class="discreto">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+            </section>
+
+            <aside class="fp-lado" aria-label="Conferir em lote">
+              <h2>Conferir em lote</h2>
+              <p data-testid="fvs-pc-escolhidos">
+                <b>{escolhidos.size}</b> {escolhidos.size === 1 ? 'local escolhido' : 'locais escolhidos'}
+              </p>
+              <p class="discreto">Em lote só conforme (C) ou não se aplica (NA), um dos dois por lote, nos itens ainda sem marcação. Reprovação nunca em lote: uma a uma, na planta, com o motivo.</p>
+              {!loteLiberado && (
+                <p class="aviso" data-testid="fvs-pc-sem-lote">
+                  Só o engenheiro (gestor da obra) confere em lote.
+                </p>
+              )}
+              <fieldset class="fp-itens">
+                <legend>Itens</legend>
+                {etapas.map((et) => {
+                  const ns = itensDaFicha.filter((i) => i.etapa === et).map((i) => i.n)
+                  const todos = ns.every((n) => itensEscolhidos.has(n))
+                  return (
+                    <div key={et}>
+                      <label class="fp-etapa">
+                        <input type="checkbox" checked={todos} onChange={() => trocarItens(ns, !todos)} /> {et || 'Sem etapa'}
+                      </label>
+                      {itensDaFicha
+                        .filter((i) => i.etapa === et)
+                        .map((i) => (
+                          <label key={i.n} class="fp-item">
+                            <input type="checkbox" checked={itensEscolhidos.has(i.n)} onChange={() => trocarItens([i.n], !itensEscolhidos.has(i.n))} /> {i.n}. {i.titulo}
+                          </label>
+                        ))}
+                    </div>
+                  )
+                })}
+              </fieldset>
+              <button type="button" class="principal" data-testid="fvs-pc-lote" disabled={!loteLiberado || !escolhidos.size || !itensEscolhidos.size || gravando} onClick={pedirLote}>
+                Conferir em lote…
+              </button>
+
+              <h2>Lotes da obra</h2>
+              {lotes.length === 0 && <p class="discreto">Nenhum lote ainda.</p>}
+              <ul class="fp-lotes" data-testid="fvs-pc-lotes">
+                {lotes.map((l) => (
+                  <li key={l.id} data-testid="fvs-pc-lote-feito">
+                    <b>
+                      Em lote por {quem(l.usuarioId)}, {hora(l.quando)}
+                    </b>
+                    <span class="discreto">
+                      {l.resultados.join(' e ')} ·{' '}
+                      {l.fichaIds.map((f) => dados.fichaPorId.get(f)?.codigo ?? '?').join(', ')} · {l.locais} {l.locais === 1 ? 'local' : 'locais'} · {l.marcacoes} {l.marcacoes === 1 ? 'marcação' : 'marcações'}
+                      {l.desfeito && ' · desfeito'}
+                    </span>
+                    {l.vigentes.length > 0 && (
+                      <button type="button" class="fv-link" data-testid="fvs-pc-desfazer" disabled={gravando} onClick={() => setPergunta({ tipo: 'desfazer', lote: l })}>
+                        Desfazer o lote ({l.vigentes.length})
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </div>
+
+          {pergunta && (
+            <div class="fp-fundo" role="dialog" aria-modal="true" aria-labelledby="fp-pergunta" data-testid="fvs-pc-confirmar">
+              <div class="fp-caixa">
+                {pergunta.tipo === 'lote' ? (
+                  <>
+                    <h2 id="fp-pergunta">Gravar em lote?</h2>
+                    <fieldset class="fp-resultado" data-testid="fvs-pc-resultado">
+                      <legend>Marcar como</legend>
+                      {(['C', 'NA'] as const).map((r) => (
+                        <label key={r}>
+                          <input type="radio" name="fp-resultado" value={r} checked={pergunta.resultado === r} onChange={() => setPergunta({ ...pergunta, resultado: r })} /> {ROTULO_DO_LOTE[r]}
+                        </label>
+                      ))}
+                    </fieldset>
+                    <p>
+                      <b>{pergunta.plano.marcacoes}</b> {pergunta.plano.marcacoes === 1 ? 'marcação' : 'marcações'} em <b>{pergunta.plano.porLocal.length}</b>{' '}
+                      {pergunta.plano.porLocal.length === 1 ? 'local' : 'locais'}, na ficha {codigo}. Cada local ganha o seu registro, com a marca "em lote por {quem(props.usuario.id)}".
+                    </p>
+                    <details>
+                      <summary>Itens ({pergunta.itens.length})</summary>
+                      <ul>
+                        {pergunta.itens.map((t) => (
+                          <li key={t}>{t}</li>
+                        ))}
+                      </ul>
+                    </details>
+                    <details>
+                      <summary>Locais ({pergunta.plano.porLocal.length})</summary>
+                      <ul>
+                        {pergunta.plano.porLocal.map(({ local, itens: ns }) => (
+                          <li key={local.id}>
+                            {local.nome}: {ns.length} {ns.length === 1 ? 'item' : 'itens'}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                    {pergunta.plano.comFichaAberta.length > 0 && (
+                      <p class="aviso">
+                        {pergunta.plano.comFichaAberta.length} com ficha aberta no sistema oficial {pergunta.plano.comFichaAberta.length === 1 ? 'fica' : 'ficam'} de fora: marque na planta.
+                      </p>
+                    )}
+                    {pergunta.plano.nadaAMarcar.length > 0 && (
+                      <p class="discreto">
+                        {pergunta.plano.nadaAMarcar.length} {pergunta.plano.nadaAMarcar.length === 1 ? 'local já tem' : 'locais já têm'} esses itens marcados e não {pergunta.plano.nadaAMarcar.length === 1 ? 'muda' : 'mudam'}.
+                      </p>
+                    )}
+                    <div class="fp-acoes">
+                      <button type="button" class="principal" data-testid="fvs-pc-gravar" disabled={!loteLiberado || !pergunta.plano.marcacoes || gravando} onClick={() => void gravarLote(pergunta.plano, pergunta.resultado)}>
+                        Gravar {pergunta.resultado} em {pergunta.plano.porLocal.length} {pergunta.plano.porLocal.length === 1 ? 'local' : 'locais'}
+                      </button>
+                      <button type="button" onClick={() => setPergunta(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2 id="fp-pergunta">Desfazer o lote?</h2>
+                    <p>
+                      Lote de {quem(pergunta.lote.usuarioId)}, {hora(pergunta.lote.quando)}: <b>{pergunta.lote.vigentes.length}</b> {pergunta.lote.vigentes.length === 1 ? 'item volta' : 'itens voltam'} a
+                      ficar sem marcação. Nada se apaga: fica um registro novo em cada item, com o mesmo lote.
+                    </p>
+                    <div class="fp-acoes">
+                      <button type="button" class="principal" data-testid="fvs-pc-desfazer-sim" disabled={gravando} onClick={() => void desfazer(pergunta.lote)}>
+                        Desfazer o lote
+                      </button>
+                      <button type="button" onClick={() => setPergunta(null)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </main>
   )

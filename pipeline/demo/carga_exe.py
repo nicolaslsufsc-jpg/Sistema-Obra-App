@@ -73,13 +73,19 @@ class ErroCarga(Exception):
 
 
 def conferir_url(url: str) -> str:
-    """Só o servidor de testes passa."""
-    host = urllib.parse.urlparse(url).hostname or ""
+    """Só o servidor de testes passa (lista de permitidos do destino_seguro, 29/11/2026: o host comparado é o mesmo
+    em que o urllib conecta). Devolve a URL refeita, que é a usada para conectar."""
+    import destino_seguro
+
     if PROJETO_DA_OBRA in url:
         raise ErroCarga("esse é o servidor da obra de verdade: esta carga nunca grava nele")
-    if host != f"{PROJETO_TESTES}.supabase.co":
-        raise ErroCarga(f"só grava no servidor de testes ({PROJETO_TESTES}); recusei {host or url}")
-    return url.rstrip("/")
+    try:
+        url = destino_seguro.conferir_destino(url)
+    except destino_seguro.DestinoRecusado as e:
+        raise ErroCarga(f"só grava no servidor de testes ({PROJETO_TESTES}): {e}") from e
+    if url != URL_TESTES:
+        raise ErroCarga(f"só grava no servidor de testes ({URL_TESTES}); recusei {url}")
+    return url
 
 
 def uid(chave: str, codigo: str = OBRA) -> str:

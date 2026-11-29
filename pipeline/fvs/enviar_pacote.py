@@ -17,7 +17,8 @@ Uso (na pasta pipeline):
     py fvs/enviar_pacote.py PASTA [PASTA ...] --url https://<servidor>.supabase.co --chave <publishable> [--so-ver]
 PASTA: a pasta do --so-gerar (com relatorio.json). Mande a planta de ambientes antes das instalações do mesmo
 pavimento: o ponto acha o ambiente pelo elemento que ela cria. --so-ver: diz o que subiria, sem gravar nada.
-O servidor da obra fica de fora: este envio é só para o de testes, até o Nicolas aprovar.
+Só grava no servidor de testes: o host passa pela lista de permitidos (destino_seguro.conferir_destino); o
+servidor da obra fica de fora até o Nicolas aprovar. --permitir-host localhost: só para os testes do PC.
 """
 from __future__ import annotations
 
@@ -25,10 +26,11 @@ import argparse
 import json
 import pathlib
 import sys
-import urllib.parse
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(1, str(pathlib.Path(__file__).resolve().parents[1]))
+import destino_seguro  # noqa: E402
 import nomes_no_banco  # noqa: E402
 import pacote  # noqa: E402
 import publicar_planta as P  # noqa: E402
@@ -39,30 +41,6 @@ TIPOS = ("A", "E")
 
 class ErroEnvio(Exception):
     pass
-
-
-def host(url: str) -> str:
-    """O host da URL em minúsculas, sem ponto no fim; sem esquema ("zktsuw...supabase.co") também vale.
-
-    Normalizado como a rede faz (IDNA: letra de largura cheia vira a comum, o ponto ideográfico vira ponto), para
-    a trava não ser furada com Unicode (29/11/2026, achado do revisor de segurança). Host que não se normaliza ou
-    que não fica só em ASCII volta vazio, e o envio recusa."""
-    url = url.strip()
-    if "//" not in url:
-        url = "//" + url
-    try:
-        bruto = urllib.parse.urlsplit(url).hostname or ""
-        h = bruto.encode("idna").decode("ascii") if bruto else ""
-    except (UnicodeError, ValueError):
-        return ""
-    h = h.rstrip(".").lower()
-    return h if h.isascii() else ""
-
-
-def e_servidor_da_obra(url: str) -> bool:
-    """A trava do servidor da obra compara o host, não o texto da URL (28/11/2026, achado do revisor de segurança:
-    com maiúscula, http:// ou caminho a mais, a comparação do texto não pegava)."""
-    return host(url) == host(P.URL_PADRAO)
 
 
 def ler_pasta(pasta: pathlib.Path) -> tuple[dict, list[dict]]:
@@ -184,12 +162,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--so-ver", action="store_true", help="diz o que subiria, sem gravar nada")
     ap.add_argument("--aceita-ambientes", action="store_true")
     ap.add_argument("--email")
+    ap.add_argument("--permitir-host", action="append", default=[], help="só localhost ou 127.0.0.1, para teste no PC")
     args = ap.parse_args(argv)
-    if e_servidor_da_obra(args.url) or not host(args.url):
-        print("PROBLEMA: o servidor da obra fica de fora deste envio (só o de testes, até o Nicolas aprovar)")
+    try:
+        url = destino_seguro.conferir_destino(args.url, args.permitir_host)
+    except destino_seguro.DestinoRecusado as e:
+        print(f"PROBLEMA: {e}. Nada foi enviado.")
         return 1
     try:
-        sb = P.Supabase(args.url, args.chave)
+        sb = P.Supabase(url, args.chave)
         P.entrar(sb, args.email)
         import sessao_local
 

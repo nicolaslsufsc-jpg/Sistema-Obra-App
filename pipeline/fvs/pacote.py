@@ -99,6 +99,39 @@ def chave_de_detalhe(tipo: str, titulo: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", bruto)[:120]
 
 
+def _tamanho_e_pontos(chave: str, d: dict) -> dict:
+    """"tamanho" e "pontos" de um detalhe, conferidos: os pontos ficam dentro da imagem."""
+    t = d.get("tamanho")
+    if not (isinstance(t, (list, tuple)) and len(t) == 2 and all(isinstance(v, int) and v > 0 for v in t)):
+        raise ErroPacote(f"detalhe {chave}: \"tamanho\" tem que ser [largura, altura] em pixels")
+    saida = {"tamanho": [int(t[0]), int(t[1])]}
+    pontos = d.get("pontos") or {}
+    if not isinstance(pontos, dict):
+        raise ErroPacote(f"detalhe {chave}: \"pontos\" tem que ser {{id: ponto}}")
+    regs = {}
+    for pid in sorted(pontos):
+        p = pontos[pid]
+        if not isinstance(pid, str) or not CHAVE_SEGURA.match(pid):
+            raise ErroPacote(f"detalhe {chave}: id de ponto inválido ({pid!r})")
+        if p.get("disciplina") not in DISCIPLINAS_DE_PONTOS:
+            raise ErroPacote(f"detalhe {chave}, ponto {pid}: disciplina desconhecida ({p.get('disciplina')})")
+        if p.get("tipo") not in TIPOS_DE_PONTO:
+            raise ErroPacote(f"detalhe {chave}, ponto {pid}: tipo desconhecido ({p.get('tipo')})")
+        xy = p.get("ponto") or []
+        if len(xy) != 2 or not (0 <= float(xy[0]) <= t[0] and 0 <= float(xy[1]) <= t[1]):
+            raise ErroPacote(f"detalhe {chave}, ponto {pid}: [x, y] fora da imagem")
+        reg = {"disciplina": p["disciplina"], "tipo": p["tipo"], "ponto": [round(float(xy[0]), 1), round(float(xy[1]), 1)],
+               "nome": str(p.get("nome") or "")}
+        if p.get("altura_cm") is not None:
+            if not isinstance(p["altura_cm"], (int, float)) or isinstance(p["altura_cm"], bool) or p["altura_cm"] < 0:
+                raise ErroPacote(f"detalhe {chave}, ponto {pid}: \"altura_cm\" tem que ser um número")
+            reg["altura_cm"] = p["altura_cm"]
+        regs[pid] = reg
+    if regs:
+        saida["pontos"] = regs
+    return saida
+
+
 def montar(
     cabecalho: dict,
     tiles: dict[str, bytes],
@@ -115,7 +148,9 @@ def montar(
       partes (só pilar): [{tipo: "consolo" | "capitel", polys, detalhe?}], cada tipo uma vez
       so_detalhe: peça na planta só para ver o detalhe (arranque do pilar de cima), sem ficha
       detalhe_corrigido_em: "AAAA-MM-DD" em que a imagem do detalhe mudou em relação ao pacote anterior
-    detalhes: {chave: {titulo, prancha, img: bytes, aco: bytes | None}}
+    detalhes: {chave: {titulo, prancha, img: bytes, aco: bytes | None, fichas?, tamanho?, pontos?}}
+      tamanho: [w, h] da imagem em pixels; pontos: {id: {disciplina, tipo, ponto: [x, y] em pixels da imagem, nome,
+      altura_cm?}} (pontos clicáveis do detalhe hidrossanitário, detalhe_hidro.py, 29/11/2026)
     barras: {id: {camada, linha: [[x, y], ...], posicao?, texto?, ...}} (barras de aço da laje, já na folha)
     pontos: {id: {disciplina, tipo, ponto: [x, y], nome, modelo_id?}} (pontos de instalações, já na folha)
     """
@@ -153,6 +188,8 @@ def montar(
             if not isinstance(d["fichas"], list) or not all(isinstance(f, str) and f for f in d["fichas"]):
                 raise ErroPacote(f"detalhe {chave}: \"fichas\" tem que ser uma lista de códigos")
             dets_manifest[chave]["fichas"] = list(d["fichas"])
+        if d.get("tamanho") is not None or d.get("pontos"):
+            dets_manifest[chave].update(_tamanho_e_pontos(chave, d))
 
     elem_manifest: dict[str, dict] = {}
     for eid in sorted(elementos):
@@ -204,6 +241,17 @@ def montar(
                 if chave not in dets_manifest:
                     raise ErroPacote(f"{e.get('nome')} aponta para um projeto que não está no pacote ({chave})")
             reg["projetos"] = list(e["projetos"])
+        if e.get("pontos_detalhe"):
+            # o registro de cada ponto dos detalhes do cômodo: {id do ponto no detalhe: barra_id}
+            if e["tipo"] != "A" or not isinstance(e["pontos_detalhe"], dict):
+                raise ErroPacote(f"{e.get('nome')}: \"pontos_detalhe\" só vale em ambiente, como {{ponto: id}}")
+            dos_projetos = {pid for ch in e.get("projetos") or [] for pid in (dets_manifest[ch].get("pontos") or {})}
+            for pid, bid in e["pontos_detalhe"].items():
+                if pid not in dos_projetos:
+                    raise ErroPacote(f"{e.get('nome')}: \"pontos_detalhe\" tem {pid}, que não está nos detalhes do cômodo")
+                if not isinstance(bid, str) or not bid:
+                    raise ErroPacote(f"{e.get('nome')}: \"pontos_detalhe\" de {pid} sem id")
+            reg["pontos_detalhe"] = {k: e["pontos_detalhe"][k] for k in sorted(e["pontos_detalhe"])}
         if e.get("so_detalhe"):
             reg["so_detalhe"] = True
         if e.get("detalhe_corrigido_em"):

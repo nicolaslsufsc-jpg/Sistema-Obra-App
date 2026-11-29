@@ -786,6 +786,18 @@ def ler_planta(cfg: dict, base: dict | None = None) -> dict:
             for nome, d in dets.items():
                 projetos_a.setdefault(nome, []).append(d)
             rel_projetos.append(rel)
+    rel_hidro = None
+    if cfg.get("detalhes_hidro"):
+        # detalhe hidrossanitário do cômodo (detalhe_hidro.py, 29/11/2026): planta ampliada e isométrico de cada
+        # banheiro, cozinha..., um recorte por vista, compartilhado entre os cômodos iguais, nas fichas listadas
+        import detalhe_hidro
+
+        try:
+            dets_h, rel_hidro = detalhe_hidro.ler(cfg["detalhes_hidro"], [p for p in pecas if p["tipo"] == "A"], nome_da_prancha)
+        except detalhe_hidro.ErroDetalheHidro as e:
+            raise ErroAmbientes(f"detalhes_hidro: {e}") from e
+        for nome, ds in dets_h.items():
+            projetos_a.setdefault(nome, []).extend(ds)
     prancha = nome_da_prancha(cfg["prancha"])
     import base64
     return {
@@ -806,5 +818,6 @@ def ler_planta(cfg: dict, base: dict | None = None) -> dict:
                    **({"fichas_por_comodo": rel_fichas} if rel_fichas else {}),
                    **({"esquadrias": rel_esquadrias} if rel_esquadrias else {}),
                    **({"modulacao": rel_modulacao} if rel_modulacao else {}),
-                   **({"projetos": rel_projetos} if rel_projetos else {})},
+                   **({"projetos": rel_projetos} if rel_projetos else {}),
+                   **({"detalhes_hidro": rel_hidro} if rel_hidro else {})},
     }

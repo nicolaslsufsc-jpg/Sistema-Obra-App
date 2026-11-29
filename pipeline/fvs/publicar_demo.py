@@ -171,7 +171,7 @@ def publicar_tudo(srv, revisao: str, pavimento: str, desenho) -> list[dict]:
     if cfg["obra"] != OBRA:
         raise ErroDemo("este script só publica na obra TESTE")
     obra = srv.obra(OBRA)
-    entraram = publicar_fichas.publicar(srv, obra, publicar_fichas.normalizar(FICHAS))
+    entraram = publicar_fichas.publicar(srv, obra, publicar_fichas.normalizar(FICHAS))[0]
     print(f"{entraram} ficha(s) nova(s).")
     return publicar_planta.publicar_no_servidor(srv, cfg, detalhes, formas)
 

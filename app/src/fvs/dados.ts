@@ -9,6 +9,7 @@ import type { Linha } from '../nucleo/banco_local'
 import type { PapelNaObra } from '../nucleo/conta'
 import { banco, cliente, sincronizador } from '../nucleo/servicos'
 import { BUCKET_OBRAS } from '../config'
+import { arquivoFaltaNoServidor } from '../nucleo/erros'
 import { areasVigentes, type AreaDeLaje, type LinhaDeArea, type Ponto } from './areas'
 import { dataHoraCompleta } from './formato'
 import { paraLocal, type LocalSistema } from './locais'
@@ -1006,11 +1007,12 @@ export async function voltarAoNomeDoPrograma(c: Contexto, n: Pick<NomeDeRecinto,
   return sincronizador.registrar('fvs_nomes_recinto', c.obraId, c.usuarioId, linhaDeVoltar(n))
 }
 
-/** Foto de uma não conformidade: guarda no aparelho e liga ao registro. */
+/** Foto de uma não conformidade: guarda no aparelho e liga ao registro, numa gravação só (S7, 29/11/2026). */
 export async function anexarFoto(c: Contexto, eventoId: string, foto: Blob) {
-  const arq = await sincronizador.registrarArquivo(c.obraId, c.usuarioId, 'fvs', foto, `nc-${eventoId}.jpg`)
-  await sincronizador.registrar('fvs_fotos', c.obraId, c.usuarioId, { evento_id: eventoId, arquivo_id: arq.id })
-  return arq
+  const { arquivo } = await sincronizador.registrarArquivoCom(c.obraId, c.usuarioId, 'fvs', foto, `nc-${eventoId}.jpg`, [
+    { tabela: 'fvs_fotos', campos: (arq) => ({ evento_id: eventoId, arquivo_id: arq.id }) },
+  ])
+  return arquivo
 }
 
 /** Reduz a foto (lado maior 1600 px, JPEG) para não encher o aparelho nem a internet da obra. */
@@ -1069,6 +1071,10 @@ let baixarArquivo: Baixador = async (caminho, aoBytes) => {
   }
   // sem contar os bytes não dá para ver se parou: o prazo é o do arquivo inteiro numa internet fraca
   const { data, error } = await comPrazo(cliente.storage.from(BUCKET_OBRAS).download(caminho), 10 * LIMITE_SEM_DADOS_MS)
+  if (error && arquivoFaltaNoServidor(error)) {
+    // S5 (29/11/2026): a linha chegou e o arquivo não está no servidor. Não é a internet; as outras plantas seguem.
+    throw Object.assign(new Error('O arquivo desta planta não está no servidor. Avise o escritório.'), { semArquivoNoServidor: true })
+  }
   if (error || !data) throw new Error('Não consegui baixar a planta. Confira a internet e tente de novo.')
   return data
 }

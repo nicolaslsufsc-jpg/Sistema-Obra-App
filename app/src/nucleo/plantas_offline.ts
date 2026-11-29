@@ -53,7 +53,8 @@ export async function lerSituacao(obraId: string): Promise<SituacaoDasPlantas> {
 
 /**
  * Baixa as plantas que faltam, uma depois da outra. Se uma falhar, as anteriores ficam no aparelho e o
- * erro sobe (com o texto da FVS para a tela). `parar()` devolvendo true interrompe entre uma e outra.
+ * erro sobe (com o texto da FVS para a tela). Planta cujo arquivo falta no servidor é pulada: as outras
+ * baixam e, no fim, o erro diz quais faltam (S5). `parar()` devolvendo true interrompe entre uma e outra.
  */
 export async function baixarQueFaltam(
   obraId: string,
@@ -67,13 +68,29 @@ export async function baixarQueFaltam(
   const { faltam } = situacaoDasPlantas(vigentes(dados), new Set(guardadas.keys()))
   const porId = dados.plantaPorId
   let feitas = 0
+  const semArquivo: string[] = []
   for (const p of faltam) {
     if (parar()) break
     aoProgresso(feitas, faltam.length)
-    await baixarPlanta(porId.get(p.id)!, dono)
-    feitas++
+    try {
+      await baixarPlanta(porId.get(p.id)!, dono)
+      feitas++
+    } catch (e) {
+      // S5 (29/11/2026): planta cujo arquivo falta no servidor não segura as outras. Falta de internet,
+      // sim: as seguintes falhariam do mesmo jeito, cada uma esperando o prazo.
+      if (!(e as { semArquivoNoServidor?: boolean })?.semArquivoNoServidor) throw e
+      semArquivo.push(p.prancha)
+    }
   }
   aoProgresso(feitas, faltam.length)
+  if (semArquivo.length) {
+    const quais = semArquivo.join(', ')
+    throw new Error(
+      semArquivo.length === 1
+        ? `O arquivo da planta ${quais} não está no servidor. Avise o escritório; as outras plantas já estão no aparelho.`
+        : `Os arquivos de ${semArquivo.length} plantas (${quais}) não estão no servidor. Avise o escritório; as outras plantas já estão no aparelho.`,
+    )
+  }
   return feitas
 }
 

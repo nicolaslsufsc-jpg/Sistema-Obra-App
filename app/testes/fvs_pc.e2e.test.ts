@@ -44,6 +44,8 @@ async function abrir(servidor: ViteDevServer, largura: number, altura: number, t
   const p: Page = await contexto.newPage()
   const erros: string[] = []
   p.on('pageerror', (e: Error) => erros.push(e.message))
+  // SO_CPU_LENTA=4 deixa a máquina 4x mais lenta, como o GitHub (o PR #84 falhou lá e passava aqui)
+  if (process.env.SO_CPU_LENTA) await (await contexto.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SO_CPU_LENTA) })
   await p.goto(`${servidor.resolvedUrls!.local[0]}${PAGINA}`)
   await noInicioFvs(p)
   return { contexto, p, erros }
@@ -173,8 +175,20 @@ suite('FVS no computador (bancada, Chrome)', () => {
     await caixa.waitFor()
     expect(await caixa.innerText()).toContain('fica inteira')
     if (PRINTS) await p.screenshot({ path: path.join(PRINTS, 'fvs_pc_editor_confirmar_1280.png') })
+    // A PRIMEIRA vez que a revisão nova aparece na lista já tem quem, quando e motivo. Isto é guardado dentro da
+    // página, sem depender da velocidade: no PR #84 o GitHub leu "—, —" porque a linha chegava depois.
+    await p.evaluate(() => {
+      const w = window as unknown as { primeiraRev1?: string }
+      const olhar = () => {
+        const li = document.querySelector('[data-testid="fvs-pc-revisao"]') as HTMLElement | null
+        if (li && w.primeiraRev1 === undefined && /Rev\. 1/.test(li.innerText)) w.primeiraRev1 = li.innerText
+      }
+      new MutationObserver(olhar).observe(document.body, { childList: true, subtree: true, characterData: true })
+    })
     await p.getByTestId('fvs-pc-publicar-sim').click()
     await p.getByTestId('fvs-pc-editor-aviso').waitFor()
+    const primeira = await p.waitForFunction(() => (window as unknown as { primeiraRev1?: string }).primeiraRev1)
+    expect(await primeira.jsonValue()).toMatch(/Rev\. 1 \(vigente\)[\s\S]*no app[\s\S]*Motivo: Procedimento novo/)
     expect(await p.getByTestId('fvs-pc-editor-aviso').innerText()).toMatch(/^Revisão 1 publicada\./)
     // histórico: a revisão nova é a vigente, com o motivo e o que mudou; a 0 continua
     const revs = p.getByTestId('fvs-pc-revisao')

@@ -286,6 +286,22 @@ Os números da obra de verdade ficam fora do repositório (pasta da obra no PC).
   - Teste: `test_fvs_enviar_pacote` e `test_destino_seguro`.
   - Assim a geração e o teste rodam com o vigia ligado, e a janela com o vigia desligado é só para o envio.
 
+## Detalhe hidrossanitário do cômodo (29/11/2026, frente 20; pipeline feito, nada enviado)
+
+- **Pedido do Nicolas:** clicar no cômodo da ficha hidrossanitária e ver o detalhe do banheiro (planta ampliada e
+  isométrico), como no detalhe do pilar. Desenho, formato e resultados em
+  [7_instalacoes_detalhe_hidro.md](7_instalacoes_detalhe_hidro.md).
+- **Feito no pipeline (`pipeline/fvs/detalhe_hidro.py`):** recorte por grupo das pranchas de água e de esgoto (área
+  comum e casas, inclusive as de esgoto das casas, que vêm deitadas), ligação ao cômodo pelo nome, pontos clicáveis
+  da planta ampliada (sigla da legenda de alturas, ralo e caixa sifonada), `"tamanho"` e `"pontos"` em pixels da
+  imagem, e o id do registro por cômodo (`"pontos_detalhe"`) calculado só no pipeline. Formato combinado com o FVS-3.
+- **Exemplo para os testes de tela:** `pipeline/testes/exemplos/detalhe_hidro_exe/` (gerado por
+  `pipeline/fvs/exemplo_detalhe_hidro.py`) e as fichas `pipeline/fvs/fichas_detalhe_hidro.exemplo.json`.
+- **Na obra piloto:** só `--so-gerar` no PC, fora do repositório; nada enviado. Pendências de ligação e tamanho no
+  arquivo do desenho.
+- **Próximo:** a tela (FVS-3); as respostas de engenharia do Nicolas (perguntas no arquivo do desenho); as fichas
+  de verdade do item com `"pontos": "hidro"` / `"sanitario"`; o envio, numa janela com o vigia desligado.
+
 ## Vigia sempre religado (24/11/2026, achado do revisor)
 
 - **O defeito:** se a publicação parasse no meio (erro, Ctrl+C, janela fechada), a tarefa agendada que usa o mesmo login (o vigia) ficava desligada. Quem religava era só a última linha do .bat.

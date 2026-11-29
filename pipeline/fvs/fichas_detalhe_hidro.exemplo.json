@@ -1,0 +1,74 @@
+[
+ {
+  "codigo": "EXE-PVS-HID",
+  "titulo": "Exemplo - Instalação hidráulica do cômodo (item marcado pelos pontos do detalhe)",
+  "revisao": "0",
+  "tipo_modelo": "INSTALAÇÕES",
+  "aplica_a": [
+   "A"
+  ],
+  "itens": [
+   {
+    "n": 1,
+    "etapa": "INÍCIO",
+    "titulo": "Projeto na mão",
+    "descricao": "Conferir se a prancha de detalhe de água é a revisão vigente.",
+    "dispositivo": "Visual",
+    "tolerancia": "NA"
+   },
+   {
+    "n": 2,
+    "etapa": "EXECUÇÃO",
+    "titulo": "Pontos de água",
+    "descricao": "Conferir a posição e a altura de cada ponto de água e de cada registro do detalhe do cômodo.",
+    "dispositivo": "Trena",
+    "tolerancia": "1 cm",
+    "pontos": "hidro"
+   },
+   {
+    "n": 3,
+    "etapa": "FINAL",
+    "titulo": "Teste de estanqueidade",
+    "descricao": "Rede pressurizada sem vazamento.",
+    "dispositivo": "Manômetro",
+    "tolerancia": "NA"
+   }
+  ]
+ },
+ {
+  "codigo": "EXE-PVS-ESG",
+  "titulo": "Exemplo - Instalação de esgoto do cômodo (item marcado pelos pontos do detalhe)",
+  "revisao": "0",
+  "tipo_modelo": "INSTALAÇÕES",
+  "aplica_a": [
+   "A"
+  ],
+  "itens": [
+   {
+    "n": 1,
+    "etapa": "INÍCIO",
+    "titulo": "Projeto na mão",
+    "descricao": "Conferir se a prancha de detalhe de esgoto é a revisão vigente.",
+    "dispositivo": "Visual",
+    "tolerancia": "NA"
+   },
+   {
+    "n": 2,
+    "etapa": "EXECUÇÃO",
+    "titulo": "Pontos de esgoto, ralos e caixas sifonadas",
+    "descricao": "Conferir a posição de cada ponto de esgoto, ralo e caixa sifonada do detalhe do cômodo.",
+    "dispositivo": "Trena",
+    "tolerancia": "1 cm",
+    "pontos": "sanitario"
+   },
+   {
+    "n": 3,
+    "etapa": "FINAL",
+    "titulo": "Teste de escoamento",
+    "descricao": "Água escoa em todos os pontos sem retorno.",
+    "dispositivo": "Visual",
+    "tolerancia": "NA"
+   }
+  ]
+ }
+]

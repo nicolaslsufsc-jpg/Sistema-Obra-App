@@ -43,8 +43,22 @@ export function EditorFichas({ ctx, dados, aoGravar }: Props) {
   const revisoes = useMemo(() => revisoesDe(dados.fichas, codigo), [dados.fichas, codigo])
   // as linhas inteiras de fichas_modelo: tipo_modelo, motivo, quem e quando (o DadosFvs só traz o que a planta usa)
   const [linhas, setLinhas] = useState<Map<string, Linha>>(new Map())
+  // Junta, não troca: uma leitura que demorou não apaga a linha recém-publicada (o PR #84 falhou no GitHub com a
+  // revisão nova saindo "—, —" até a leitura chegar). fichas_modelo não apaga linha, então juntar é seguro.
+  const juntarLinhas = (ls: readonly Linha[]) =>
+    setLinhas((antes) => {
+      const m = new Map(antes)
+      for (const l of ls) m.set(l.id, l)
+      return m
+    })
   useEffect(() => {
-    void sincronizador.linhas('fichas_modelo', props.obra.id).then((ls) => setLinhas(new Map(ls.map((l) => [l.id, l]))))
+    let vale = true
+    void sincronizador.linhas('fichas_modelo', props.obra.id).then((ls) => {
+      if (vale) juntarLinhas(ls)
+    })
+    return () => {
+      vale = false
+    }
   }, [dados.fichas, props.obra.id])
   const [rascunho, setRascunho] = useState<Rascunho | null>(null)
   const [motivo, setMotivo] = useState('')
@@ -100,7 +114,8 @@ export function EditorFichas({ ctx, dados, aoGravar }: Props) {
         revisoes,
         motivo,
       )
-      await sincronizador.registrar('fichas_modelo', props.obra.id, props.usuario.id, campos)
+      // a linha gravada entra na tela antes da revisão aparecer na lista: quem, quando e motivo já na primeira vez
+      juntarLinhas([await sincronizador.registrar('fichas_modelo', props.obra.id, props.usuario.id, campos)])
       aoGravar(await ctx.recarregar())
       setRascunho(null)
       setMotivo('')

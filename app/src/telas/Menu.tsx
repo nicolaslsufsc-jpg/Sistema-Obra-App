@@ -1,3 +1,4 @@
+import { AvisoFilaParada, RestaurarCopia } from './CopiaDaFila'
 import { useEffect, useState } from 'preact/hooks'
 import { banco, sincronizador } from '../nucleo/servicos'
 import { usarSincronizacao, type EstadoSincronizacao } from '../nucleo/usarSincronizacao'
@@ -232,11 +233,20 @@ export function Menu({
               }}
             />
           )}
+          <AvisoFilaParada usuario={usuario} obra={obra} pendentes={estado.pendentes + estado.comErro} />
           <details class="bloco-recolhido">
             <summary>
               <strong>Este aparelho</strong>
             </summary>
             <Aparelho obraId={obra.id} versaoDados={estado.versaoDados} />
+            <RestaurarCopia
+              usuario={usuario}
+              aoRestaurar={async () => {
+                await recontar()
+                marcarDadosNovos()
+                sincronizarAgora()
+              }}
+            />
           </details>
         </>
       )}
@@ -291,6 +301,12 @@ function BarraSincronizacao({ estado, aoEntrarDeNovo }: { estado: EstadoSincroni
         {texto}
       </p>
       <p data-testid="fila">{fila}</p>
+      {estado.esperandoServidor > 0 && (
+        <p data-testid="fila-esperando-servidor">
+          {estado.esperandoServidor === 1 ? '1 deles espera' : `${estado.esperandoServidor} deles esperam`} o servidor ser atualizado
+          (função nova ainda não ligada lá). Continuam guardados e vão sozinhos quando ele for.
+        </p>
+      )}
       {estado.deOutros > 0 && (
         <p data-testid="fila-de-outros">
           {estado.deOutros} {estado.deOutros === 1 ? 'registro de outra pessoa esperando' : 'registros de outra pessoa esperando'} envio: ela

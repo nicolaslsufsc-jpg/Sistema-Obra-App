@@ -57,6 +57,11 @@ export interface ItemFila {
   arquivo_enviado?: boolean
   estado: 'pendente' | 'erro'
   tentativas: number
+  /**
+   * Rodadas seguidas em que o servidor respondeu erro dele (5xx) a este item (S3, 29/11/2026). Chegando a
+   * LIMITE_FALHAS_SERVIDOR, o item fica recusado e a fila segue. Sem internet e sem resposta não contam.
+   */
+  falhas_servidor?: number
   erro?: string
   criado_em: string
 }

@@ -55,3 +55,24 @@ export function mensagemParaTela(erro: ErroServidor): string {
   if (erro.gravidade === 'transitorio' && rede) return 'sem conexão com o servidor'
   return erro.mensagem
 }
+
+/**
+ * O armazenamento respondeu que o arquivo não existe lá (S5, 29/11/2026): a linha em "arquivos" chegou, mas o
+ * arquivo não. O Supabase responde HTTP 400 com statusCode "404" e "Object not found", ou HTTP 404.
+ * Não é falta de internet: tentar de novo não resolve, e as outras plantas podem baixar.
+ */
+export function arquivoFaltaNoServidor(erro: unknown): boolean {
+  const e = erro as { message?: string; status?: number; statusCode?: string | number } | null
+  if (!e) return false
+  return e.status === 404 || Number(e.statusCode) === 404 || /object not found|not_found/i.test(e.message ?? '')
+}
+
+/**
+ * O servidor ainda não tem a tabela ou a coluna (S1/S2, 29/11/2026): migração não aplicada naquele servidor, tabela
+ * atrás de chave ligada antes da hora, ou o PostgREST ainda não releu o esquema logo depois de uma migração.
+ * Não é defeito do registro: ele espera, e a fila segue com as outras tabelas.
+ * PGRST205/42P01: tabela que não existe (HTTP 404). PGRST204/42703: coluna que não existe (HTTP 400).
+ */
+export function faltaNoServidor(erro: ErroServidor): boolean {
+  return erro.codigo === 'PGRST205' || erro.codigo === '42P01' || erro.codigo === 'PGRST204' || erro.codigo === '42703'
+}

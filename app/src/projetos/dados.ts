@@ -4,8 +4,9 @@ import type { Linha } from '../nucleo/banco_local'
 import type { PapelNaObra } from '../nucleo/conta'
 import { sincronizador } from '../nucleo/servicos'
 import { cargaInicial, compararVigencia, dataLocal, escritorioPorDocumento, normalizar, revisaoNova, situacoes, vigentePorDocumento, type Situacao } from './regras'
-import { TABELAS_PROJETOS } from './tabelas'
+import { CADASTROS_LIGADOS, TABELAS_PROJETOS } from './tabelas'
 import { nomeSemCaixaAlta } from './canteiro'
+import { aplicarCorrecoesEmpresas, aplicarCorrecoesEntregas, pessoasVigentes, type Pessoa } from './cadastros'
 
 export { TABELAS_PROJETOS }
 
@@ -48,6 +49,13 @@ export interface DadosProjetos {
   situacoes: Situacao[]
   situacoesDe: Map<string, Situacao[]>
   escritorio: Map<string, Linha>
+  /** Cadastros no computador (29/11/2026, só com a chave de teste): as pessoas da obra (a ponta de cada cadeia) */
+  pessoas?: Pessoa[]
+  /** todas as correções de empresa e de entrega (só inclusão) */
+  correcoesEmpresas?: Linha[]
+  correcoesEntregas?: Linha[]
+  /** os eventos como foram registrados, antes das correções (a tela de correção mostra os dois) */
+  eventosOriginais?: Linha[]
 }
 
 const texto = (v: unknown): string => (v === null || v === undefined ? '' : String(v))
@@ -65,14 +73,21 @@ function agrupar<T>(itens: readonly T[], chave: (t: T) => string): Map<string, T
 }
 
 /** Lê tudo do módulo na obra (o que já foi baixado + o que foi registrado aqui). */
-export async function carregar(obraId: string, hoje = dataLocal(new Date())): Promise<DadosProjetos> {
-  const [docs, revs, emps, escr, dist] = await Promise.all([
+export async function carregar(obraId: string, hoje = dataLocal(new Date()), cadastros = CADASTROS_LIGADOS): Promise<DadosProjetos> {
+  const vazio = Promise.resolve([] as Linha[])
+  const [docs, revs, emps, escr, distOriginal, pes, cEmp, cEnt] = await Promise.all([
     sincronizador.linhas('documentos', obraId),
     sincronizador.linhas('revisoes', obraId),
     sincronizador.linhas('empresas', obraId),
     sincronizador.linhas('escritorio_eventos', obraId),
     sincronizador.linhas('distribuicao_eventos', obraId),
+    // cadastros no computador (29/11/2026): só com a chave de teste ligada (tabelas.ts, CADASTROS_LIGADOS)
+    cadastros ? sincronizador.linhas('pessoas_obra', obraId) : vazio,
+    cadastros ? sincronizador.linhas('empresas_correcoes', obraId) : vazio,
+    cadastros ? sincronizador.linhas('distribuicao_correcoes', obraId) : vazio,
   ])
+  // a entrega corrigida vale com os dados certos; a anulada sai das contas (a original continua guardada)
+  const dist = cadastros ? aplicarCorrecoesEntregas(distOriginal, cEnt) : distOriginal
   const documentos: Documento[] = docs
     .map((d) => ({
       id: d.id,
@@ -95,9 +110,10 @@ export async function carregar(obraId: string, hoje = dataLocal(new Date())): Pr
   const vigentes = vigentePorDocumento(revs)
   const carga = cargaInicial(revs)
   const novas = revs.filter((r) => revisaoNova(r, hoje, 7, carga)).sort((a, b) => String(b.vista_em).localeCompare(String(a.vista_em)) || compararVigencia(a, b))
-  const empresas: Empresa[] = emps
+  const empresasBase: Empresa[] = emps
     .map((e) => ({ id: e.id, nome: texto(e.nome), contato: textoOuNulo(e.contato), ativa: e.ativa !== false }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  const empresas = cadastros ? aplicarCorrecoesEmpresas(empresasBase, cEmp) : empresasBase
   const sit = situacoes(dist, vigentes)
   return {
     hoje,
@@ -114,6 +130,7 @@ export async function carregar(obraId: string, hoje = dataLocal(new Date())): Pr
     situacoes: sit,
     situacoesDe: agrupar(sit, (s) => s.documento_id),
     escritorio: escritorioPorDocumento(escr),
+    ...(cadastros ? { pessoas: pessoasVigentes(pes), correcoesEmpresas: cEmp, correcoesEntregas: cEnt, eventosOriginais: distOriginal } : {}),
   }
 }
 
@@ -152,6 +169,8 @@ export interface NovaEntrega {
   observacao: string
   /** PNG da assinatura de quem retirou (arquivos); o mesmo para todas as pranchas da entrega */
   assinatura_id?: string | null
+  /** a pessoa cadastrada (cadastros no computador, 29/11/2026); vazio = só o nome */
+  pessoa_id?: string | null
 }
 
 export async function registrarEntrega(obraId: string, usuarioId: string, e: NovaEntrega, foto?: File | null): Promise<Linha> {
@@ -168,6 +187,8 @@ export async function registrarEntrega(obraId: string, usuarioId: string, e: Nov
     observacao: e.observacao.trim() || null,
     // só vai quando há assinatura: a coluna é nova (21/11/2026) e as entregas sem assinatura seguem iguais
     ...(e.assinatura_id ? { assinatura_id: e.assinatura_id } : {}),
+    // só vai quando a pessoa é cadastrada (cadastros, 29/11/2026, chave de teste): a coluna é nova
+    ...(e.pessoa_id ? { pessoa_id: e.pessoa_id } : {}),
   })
 }
 

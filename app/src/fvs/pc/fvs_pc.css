@@ -1,0 +1,227 @@
+/* FVS no computador (protótipo de 29/11/2026, docs/modulos/1_fvs_pc.md): só abre em tela de PC (larga e com
+   mouse). Três colunas: árvore, tabela e o lote. Cores só pelas variáveis do tema e da FVS. */
+.fp-tela {
+  max-width: none;
+  /* as variáveis da FVS moram na .fv-planta: aqui, as mesmas cores do tema */
+  --fv-ok: var(--texto-21751a);
+  --fv-okbg: var(--fundo-e2f1da);
+  --fv-nc: var(--texto-b3261e);
+  --fv-na: var(--texto-5d5f63);
+  --fv-nabg: var(--fundo-ebebe8);
+  --fv-ln: var(--borda-d8d8d3);
+  --fv-ln2: var(--borda-c4c4be);
+}
+/* caixa de marcar do tamanho do PC (o estilo comum é o do toque, largo) */
+.fp-tela input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.fp-barra-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin: 8px 0 12px;
+}
+.fp-barra-topo select {
+  min-height: 40px;
+  max-width: 100%;
+}
+.fp-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 14px;
+}
+.fp-legenda i,
+.fp-ponto {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.fp-grade {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr) minmax(260px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+.fp-arvore,
+.fp-lado {
+  border: 1px solid var(--fv-ln);
+  border-radius: 12px;
+  padding: 8px;
+  max-height: calc(100vh - 200px);
+  overflow: auto;
+  position: sticky;
+  top: 8px;
+}
+.fp-arvore summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fp-arvore summary.on {
+  background: var(--fv-nabg);
+}
+.fp-arvore details details {
+  margin-left: 18px;
+}
+.fp-arvore ul {
+  list-style: none;
+  margin: 0 0 4px 22px;
+  padding: 0;
+}
+.fp-arvore li label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  cursor: pointer;
+}
+.fp-nome {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fp-num {
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fp-barra {
+  display: flex;
+  width: 60px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--fv-nabg);
+  flex: none;
+}
+.fp-tela .s-nada {
+  background: var(--fv-nabg);
+  border: 1px solid var(--fv-ln2);
+}
+.fp-barra i.s-nada {
+  border: 0;
+  background: var(--fv-ln2);
+}
+.fp-tela .s-andamento {
+  background: var(--borda-c27800);
+}
+.fp-tela .s-concretagem {
+  background: var(--borda-1565c0);
+}
+.fp-tela .s-liberado {
+  background: var(--fv-ok);
+}
+.fp-tela .s-reprovado {
+  background: var(--fv-nc);
+}
+.fp-meio h2,
+.fp-lado h2 {
+  margin: 4px 0 8px;
+  font-size: 18px;
+}
+.fp-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.fp-tabela th,
+.fp-tabela td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--fv-ln);
+  vertical-align: middle;
+}
+.fp-tabela th {
+  font-size: 13px;
+  color: var(--fv-na);
+}
+.fp-tabela .fp-n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fp-tabela tr.on td {
+  background: var(--fv-nabg);
+}
+.fp-etiqueta {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  border: 1px solid var(--fv-ln2);
+}
+.fp-itens {
+  border: 1px solid var(--fv-ln);
+  border-radius: 8px;
+  margin: 8px 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.fp-itens label {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 2px 0;
+  font-size: 14px;
+}
+.fp-etapa {
+  font-weight: 700;
+  margin-top: 6px;
+}
+.fp-item {
+  margin-left: 18px;
+}
+.fp-lotes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.fp-lotes li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fv-ln);
+}
+.fp-lotes button {
+  align-self: flex-start;
+}
+.fp-ok {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--fv-okbg);
+  color: var(--fv-ok);
+}
+.fp-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+.fp-caixa {
+  background: var(--fundo-ffffff);
+  border-radius: 12px;
+  padding: 20px 24px;
+  width: min(560px, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+}
+.fp-acoes {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}

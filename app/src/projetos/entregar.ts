@@ -30,18 +30,25 @@ export function pranchasDaDisciplina(d: Pick<DadosProjetos, 'documentos' | 'vige
  * Quem já recebeu cópia daquela empresa (o nome como foi escrito na entrega), do mais frequente para o menos.
  * Serve de botão no formulário; nome novo continua podendo ser digitado.
  */
-export function pessoasDaEmpresa(d: Pick<DadosProjetos, 'eventos'>, empresaId: string): string[] {
+export function pessoasDaEmpresa(d: Pick<DadosProjetos, 'eventos' | 'pessoas'>, empresaId: string): string[] {
+  // cadastros no computador (29/11/2026, chave de teste): a pessoa cadastrada vem primeiro e quem saiu da obra some
+  const cadastradas = (d.pessoas ?? []).filter((p) => p.empresaId === empresaId)
+  const saiu = new Set(cadastradas.filter((p) => p.saiuEm).map((p) => normalizar(p.nome)))
+  const ficam = cadastradas.filter((p) => !p.saiuEm).map((p) => p.nome)
   const m = new Map<string, { nome: string; n: number }>()
   for (const e of d.eventos) {
     if (e.apagado || e.tipo !== 'entrega' || String(e.empresa_id) !== empresaId) continue
     const nome = String(e.colaborador ?? '').trim()
     if (!nome) continue
     const k = normalizar(nome)
+    if (saiu.has(k)) continue
     const p = m.get(k) ?? { nome, n: 0 }
     p.n++
     m.set(k, p)
   }
-  return [...m.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')).map((p) => p.nome)
+  const doHistorico = [...m.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, 'pt-BR')).map((p) => p.nome)
+  const ja = new Set(ficam.map(normalizar))
+  return [...ficam, ...doHistorico.filter((n) => !ja.has(normalizar(n)))]
 }
 
 export const COPIAS_MAXIMO = 20

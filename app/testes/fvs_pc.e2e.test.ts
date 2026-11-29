@@ -1,0 +1,129 @@
+// FVS no computador (protótipo de 29/11/2026, docs/modulos/1_fvs_pc.md), na bancada da FVS: a obra por local
+// e a conferência em lote, em 1280 com mouse. Duas bancadas: com a chave ligada (build de testes,
+// VITE_TESTE_MODULOS_FORA_DO_MENU=1) e desligada. Celular e tablet (toque) não veem a entrada.
+// Roda com SO_E2E=1 (GitHub) ou SO_BANCADA=1 (no PC: ver fvs_bancada.e2e.test.ts).
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { createServer, type ViteDevServer } from 'vite'
+import { noInicioFvs } from './fvs_inicio'
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Page = any
+
+const ATIVO = process.env.SO_E2E === '1' || process.env.SO_BANCADA === '1'
+const suite = ATIVO ? describe : describe.skip
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PRINTS = process.env.SO_PRINTS
+const NO_BRASIL = { timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }
+const PAGINA = 'dev/fvs.html?abrir=0&casas=1&recintos=1'
+
+let ligado: ViteDevServer
+let desligado: ViteDevServer
+let navegador: any
+
+async function subir(comAChave: boolean): Promise<ViteDevServer> {
+  if (comAChave) process.env.VITE_TESTE_MODULOS_FORA_DO_MENU = '1'
+  else delete process.env.VITE_TESTE_MODULOS_FORA_DO_MENU
+  try {
+    const s = await createServer({ root: RAIZ, logLevel: 'error', server: { port: 0, host: '127.0.0.1' } })
+    await s.listen()
+    return s
+  } finally {
+    delete process.env.VITE_TESTE_MODULOS_FORA_DO_MENU
+  }
+}
+
+async function abrir(servidor: ViteDevServer, largura: number, altura: number, toque = false) {
+  const contexto = await navegador.newContext({ ...NO_BRASIL, viewport: { width: largura, height: altura }, hasTouch: toque, isMobile: toque })
+  const p: Page = await contexto.newPage()
+  const erros: string[] = []
+  p.on('pageerror', (e: Error) => erros.push(e.message))
+  await p.goto(`${servidor.resolvedUrls!.local[0]}${PAGINA}`)
+  await noInicioFvs(p)
+  return { contexto, p, erros }
+}
+
+const rolagem = (p: Page): Promise<number> => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+suite('FVS no computador (bancada, Chrome)', () => {
+  beforeAll(async () => {
+    process.env.VITE_SUPABASE_URL = 'http://127.0.0.1:9'
+    ligado = await subir(true)
+    desligado = await subir(false)
+    const pw = createRequire(import.meta.url)(process.env.SO_PLAYWRIGHT || 'playwright')
+    navegador = await pw.chromium.launch(process.env.SO_CHROME ? { channel: process.env.SO_CHROME, headless: true } : { headless: true })
+  }, 120_000)
+
+  afterAll(async () => {
+    await navegador?.close()
+    await ligado?.close()
+    await desligado?.close()
+  })
+
+  it('1280, ligada: árvore por local, lote de C com confirmação e desfazer o lote', async () => {
+    const { contexto, p, erros } = await abrir(ligado, 1280, 800)
+    await p.getByTestId('fvs-entra-pc').click()
+    await p.getByTestId('fvs-pc').waitFor()
+    // a ficha de alvenaria (ambientes): a árvore mostra o pavimento e os grupos
+    await p.getByTestId('fvs-pc-ficha').selectOption('TESTE-PVS-ALV')
+    await p.getByTestId('fvs-pc-pavimento').first().waitFor()
+    const linhas = p.getByTestId('fvs-pc-linha')
+    const total = await linhas.count()
+    expect(total).toBeGreaterThan(1)
+    expect(await rolagem(p)).toBeLessThanOrEqual(0)
+    if (PRINTS) await p.screenshot({ path: path.join(PRINTS, 'fvs_pc_arvore_1280.png') })
+
+    // escolhe o pavimento inteiro e só os itens da 1ª etapa
+    await p.getByRole('checkbox', { name: /^Escolher .* inteiro$/ }).first().check()
+    expect(await p.getByTestId('fvs-pc-escolhidos').innerText()).toMatch(new RegExp(`^${total} locais escolhidos$`))
+    const etapas = p.locator('.fp-etapa input')
+    const nEtapas = await etapas.count()
+    for (let i = 1; i < nEtapas; i++) await etapas.nth(i).uncheck()
+    await p.getByTestId('fvs-pc-lote').click()
+    const caixa = p.getByTestId('fvs-pc-confirmar')
+    await caixa.waitFor()
+    expect(await caixa.innerText()).toContain('Gravar C em lote?')
+    if (PRINTS) await p.screenshot({ path: path.join(PRINTS, 'fvs_pc_confirmar_lote_1280.png') })
+    // cancelar não grava nada
+    await caixa.getByRole('button', { name: 'Cancelar' }).click()
+    expect(await p.getByTestId('fvs-pc-lote-feito').count()).toBe(0)
+
+    await p.getByTestId('fvs-pc-lote').click()
+    const gravar = p.getByTestId('fvs-pc-gravar')
+    const rotulo = await gravar.innerText()
+    await gravar.click()
+    await p.getByTestId('fvs-pc-aviso').waitFor()
+    expect(await p.getByTestId('fvs-pc-aviso').innerText()).toMatch(/^Lote gravado: \d+ marcaç(ão|ões) C em \d+ loca(l|is)\.$/)
+    expect(rotulo).toMatch(/^Gravar C em \d+ loca(l|is)$/)
+    const lote = p.getByTestId('fvs-pc-lote-feito')
+    expect(await lote.count()).toBe(1)
+    expect(await lote.innerText()).toMatch(/Em lote por você, /)
+    expect(await p.locator('.fp-etiqueta', { hasText: 'em lote' }).count()).toBeGreaterThan(0)
+    if (PRINTS) await p.screenshot({ path: path.join(PRINTS, 'fvs_pc_lote_gravado_1280.png') })
+
+    // desfazer o lote inteiro: registro novo, nada se apaga
+    await p.getByTestId('fvs-pc-desfazer').click()
+    await p.getByTestId('fvs-pc-desfazer-sim').click()
+    await p.waitForFunction(() => document.querySelector('[data-testid=fvs-pc-aviso]')?.textContent?.startsWith('Lote desfeito'))
+    expect(await lote.innerText()).toContain('desfeito')
+    expect(await p.getByTestId('fvs-pc-desfazer').count()).toBe(0)
+    if (PRINTS) await p.screenshot({ path: path.join(PRINTS, 'fvs_pc_lote_desfeito_1280.png') })
+    expect(erros).toEqual([])
+    await contexto.close()
+  }, 180_000)
+
+  it('sem a entrada: chave desligada no PC, e celular e tablet com a chave ligada', async () => {
+    for (const [servidor, largura, altura, toque] of [
+      [desligado, 1280, 800, false],
+      [ligado, 375, 812, true],
+      [ligado, 1280, 800, true],
+    ] as const) {
+      const { contexto, p, erros } = await abrir(servidor, largura, altura, toque)
+      expect(await p.getByTestId('fvs-entra-pc').count()).toBe(0)
+      expect(erros).toEqual([])
+      await contexto.close()
+    }
+  }, 180_000)
+})

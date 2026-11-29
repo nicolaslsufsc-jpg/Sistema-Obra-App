@@ -163,13 +163,17 @@ export function Menu({
               >
                 <strong>
                   <IconeModuloViga id={m.id} />
-                  {m.nome}
-                  {m.beta && (
-                    <>
-                      {' '}
-                      <span class="selo-beta">beta</span>
-                    </>
-                  )}
+                  {/* nome e selo num bloco só: quando o nome quebra em duas linhas, o selo vem logo depois da
+                      última palavra, e não no canto direito do cartão (achado de 29/11/2026, "Mapa do canteiro") */}
+                  <span class="modulo-nome">
+                    {m.nome}
+                    {m.beta && (
+                      <>
+                        {' '}
+                        <span class="selo-beta">beta</span>
+                      </>
+                    )}
+                  </span>
                 </strong>
                 <span class="modulo-descricao">{m.descricao}</span>
                 {m.Tela && aoAbrirModulo && (
@@ -189,7 +193,9 @@ export function Menu({
             <div class="modulo-futuro" aria-disabled="true" data-testid="modulo-em-breve">
               <strong>
                 <IconeMedicao />
-                {EM_BREVE.nome} <span class="selo-em-breve">em breve</span>
+                <span class="modulo-nome">
+                  {EM_BREVE.nome} <span class="selo-em-breve">em breve</span>
+                </span>
               </strong>
               <span class="modulo-descricao">{EM_BREVE.descricao}</span>
             </div>

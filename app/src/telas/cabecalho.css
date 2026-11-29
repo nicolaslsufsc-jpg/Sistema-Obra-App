@@ -31,10 +31,25 @@ header.so-cabecalho > .so-cab-voltar {
   font-size: 28px;
   line-height: 1;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-.so-cabecalho .so-cab-voltar span {
+/* A seta é o mesmo desenho do ícone "voltar" (icones.tsx: grade de 24, traço de 1,75), no lugar do "‹" escrito.
+   O "‹" é uma letra: a altura e o meio dela mudam com a fonte (o "margin-top: -3px" era da fonte antiga, antes da
+   Archivo de 28/11) e com a letra grande do aparelho, e saía fina e baixa perto dos outros ícones (achado de
+   29/11/2026). As telas continuam com <span aria-hidden="true">‹</span>: a letra some e o desenho fica no lugar,
+   no meio exato do botão, em todos os módulos que usam este cabeçalho. */
+.so-cabecalho .so-cab-voltar > span[aria-hidden='true'] {
   display: block;
-  margin-top: -3px;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  font-size: 0;
+  background-color: currentColor; /* a cor do botão, como os outros ícones */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / 24px 24px no-repeat;
 }
 .so-cabecalho .so-cab-titulo {
   flex: 1 1 auto;

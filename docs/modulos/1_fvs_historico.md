@@ -4,6 +4,13 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
+
+## 29/11/2026 (tarde): FVS no computador, desenho e protótipo (pedido do Nicolas, pelo Professor)
+
+- Branch `fvs/pc-desenho-29-11`, saída da `trabalho` (3dda5ec). Sem migração, sem núcleo.
+- Desenho dos quatro pedaços em [1_fvs_pc.md](1_fvs_pc.md): visão por local (C), conferir em lote (B), editor de fichas (A, proposta) e documentos emitidos (D, proposta com tabela).
+- Protótipo de C e B atrás da chave `FVS_PC_LIGADO` (só build de testes), só em tela de PC e para gestor: `app/src/fvs/pc/` (arvore.ts, TelaFvsPc.tsx, ligado.ts) e a entrada "FVS no computador" no início da FVS.
+- Teste de unidade (`pc/arvore.test.ts`) e de tela em 1280 (`testes/fvs_pc.e2e.test.ts`). Prints fora do repositório.
 ## 29/11/2026: nome do recinto, achados da rodada 13 do testador (pedido do Professor)
 
 - Branch `fvs/recinto-r13-29-11`, saída da `trabalho` (f54cb82). Sem migração.

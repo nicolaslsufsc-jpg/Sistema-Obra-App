@@ -21,6 +21,7 @@
 | `docs/modulos/0_nucleo_backup.md` | cópia de segurança do programa e dos dados no PC |
 | `docs/modulos/1_fvs.md` | FVS: as regras em vigor |
 | `docs/modulos/1_fvs_status.md` | FVS: estado, próximo passo e pendências |
+| `docs/modulos/1_fvs_pc.md` | FVS no computador: desenho de 29/11 (por local, lote, editor de fichas, documentos emitidos), esperando o ok |
 | `docs/modulos/1_fvs_historico.md`, `1_fvs_parados.md` | FVS: o que foi feito, com data, e o que está parado |
 | `docs/modulos/2_projetos.md` | Projetos: revisões, cópias e lista de distribuição |
 | `docs/modulos/3_concreto.md` | Concreto: rastreabilidade, caminhões, CPs e materiais |

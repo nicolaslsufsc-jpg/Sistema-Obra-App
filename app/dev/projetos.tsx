@@ -248,6 +248,35 @@ async function semearMuitas() {
   await banco.registros.bulkPut(linhas.map((l) => ({ tabela: l.tabela, id: l.id, obra_id: OBRA, linha: l.linha as never, pendente: 0 as const })))
 }
 
+// ?abas=1 (com ?muitas=1): o protótipo em abas (29/11/2026) e entregas nos grupos das pranchas fictícias, para ver
+// os grupos com volume: Vigas do Pilotis e do 3º pavimento ganham a R01 e ficam com a R00 em campo (a trocar);
+// Vigas do Mezanino e Pilares do Pilotis em dia.
+async function semearAbas() {
+  const q = new URLSearchParams(location.search)
+  if (q.get('abas') !== '1' || q.get('muitas') !== '1') return
+  if (await banco.registros.get(['revisoes', uuid('a2000000', 1)] as never)) return
+  const base = { obra_id: OBRA, usuario_id: usuario.id, dispositivo_id: '00000000-0000-0000-0000-000000000000', criado_em_dispositivo: hora(6), apagado: false }
+  const E = { alfa: uuid('e0000000', 1), beta: uuid('e0000000', 2), gama: uuid('e0000000', 3) }
+  const linhas: Array<{ tabela: string; id: string; linha: Record<string, unknown> & { id: string } }> = []
+  const doc = (n: number) => uuid('d1000000', n)
+  const r00 = (n: number) => uuid('a1000000', n)
+  let k = 0
+  const entregar = (n: number, empresa_id: string, colaborador: string | null, diasAtras: number) => {
+    k++
+    const id = uuid('f2000000', k)
+    linhas.push({ tabela: 'distribuicao_eventos', id, linha: { ...base, id, tipo: 'entrega', empresa_id, colaborador, documento_id: doc(n), revisao_id: r00(n), entrega_id: null, foto_id: null, observacao: null, data_evento: dia(diasAtras), criado_em_dispositivo: hora(diasAtras) } })
+  }
+  for (const n of [1, 2, 3, 4, 5, 16, 17, 18, 19, 20]) {
+    const id = uuid('a2000000', n)
+    linhas.push({ tabela: 'revisoes', id, linha: { ...base, id, documento_id: doc(n), fase: 'LO', numero: '01', titulo: 'DETALHAMENTO DAS VIGAS (REVISÃO 01)', status_autodoc: 'Aprovado', obsoleta: false, data_obsoleta: null, cadastrada_em_autodoc: hora(2), cadastrada_por: 'projetos@exemplo.test', atualizada_em_autodoc: hora(2), extensoes: 'pdf', vista_em: dia(1) } })
+  }
+  for (const n of [1, 2, 3, 4, 5]) entregar(n, E.alfa, 'João', 12)
+  for (const n of [16, 17, 18]) entregar(n, E.gama, 'Carlos', 10)
+  for (const n of [6, 7, 8, 9, 10]) entregar(n, E.beta, 'Maria', 8)
+  for (const n of [31, 32, 33]) entregar(n, E.alfa, 'João', 7)
+  await banco.registros.bulkPut(linhas.map((l) => ({ tabela: l.tabela, id: l.id, obra_id: OBRA, linha: l.linha as never, pendente: 0 as const })))
+}
+
 // ?ficha=1: a obra tem o formulário próprio de entrega (modelo fictício, como viria de projetos_formularios)
 async function semearFicha() {
   const id = uuid('f0000000', 1)
@@ -293,7 +322,7 @@ async function semearFicha() {
   await banco.registros.put({ tabela: 'projetos_formularios', id, obra_id: OBRA, linha: linha as never, pendente: 0 as const })
 }
 
-Promise.all([semear(), semearAutodoc(), semearBase(), semearFicha(), semearMuitas()]).then(() => {
+Promise.all([semear(), semearAutodoc(), semearBase(), semearFicha(), semearMuitas().then(semearAbas)]).then(() => {
   history.replaceState({ tela: 'projetos' }, '')
   render(<ModuloProjetos usuario={usuario} obra={obra} aoSair={() => location.reload()} aoPerderObra={() => {}} />, document.getElementById('app')!)
 })

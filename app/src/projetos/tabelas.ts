@@ -16,3 +16,14 @@ export const TABELAS_PROJETOS_DISTRIBUICAO = [TABELA_DESTINATARIOS] as const
  * tabela. Gestor inclui; os outros só leem. Ver projetos/ficha_entrega.ts.
  */
 export const TABELAS_PROJETOS_FORMULARIOS = ['projetos_formularios'] as const
+
+/**
+ * Cadastros feitos no computador (29/11/2026): migração 20261129120000_projetos_cadastros.sql, aprovada pelo
+ * Professor para o servidor de testes. O único lugar que decide: desligado, a função some inteira (nem o bloco na
+ * sincronização nem os botões que gravam). Hoje só o build de testes liga (VITE_TESTE_MODULOS_FORA_DO_MENU=1,
+ * como NOMES_RECINTO_LIGADO da FVS). Quando a migração entrar no oficial, vira `true` fixo (esta linha).
+ */
+export const CADASTROS_LIGADOS: boolean = import.meta.env.VITE_TESTE_MODULOS_FORA_DO_MENU === '1'
+
+/** Pessoas, correções de empresa e de entrega. Bloco à parte, no fim: num servidor sem a migração, só ele dá erro. */
+export const TABELAS_PROJETOS_CADASTROS = ['pessoas_obra', 'empresas_correcoes', 'distribuicao_correcoes'] as const

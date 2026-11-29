@@ -4,6 +4,7 @@ import { guardarAssinatura } from '../assinatura'
 import { registrarDevolucao, registrarEntrega } from '../dados'
 import { COPIAS_MAXIMO, lerCopias, pessoasDaEmpresa } from '../entregar'
 import { normalizar } from '../regras'
+import { pessoaPeloNome } from '../cadastros'
 import { QuadroAssinatura, type PegarAssinatura } from './Assinatura'
 import type { Contexto } from './ModuloProjetos'
 import { Campo, dataBR, rotuloRevisao, Topo } from './comum'
@@ -101,7 +102,9 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
       // UMA assinatura por entrega: o mesmo arquivo vale para todas as pranchas
       const png = assinado ? await pegar.current?.() : null
       const assinatura_id = png ? await guardarAssinatura(obra.id, usuario.id, png) : null
-      const base = { empresa_id: empresa, colaborador, data_evento: data, observacao: obs, assinatura_id }
+      // nome igual ao de uma pessoa cadastrada da empresa: a entrega aponta para ela (cadastros, 29/11/2026)
+      const pessoa_id = pessoaPeloNome(dados.pessoas, empresa, colaborador)?.id ?? null
+      const base = { empresa_id: empresa, colaborador, data_evento: data, observacao: obs, assinatura_id, pessoa_id }
       // uma entrega por cópia (a foto do formulário vai só na primeira)
       for (let k = 0; k < n; k++) await registrarEntrega(obra.id, usuario.id, { ...base, documento_id: doc.id, revisao_id: revisao }, k === 0 ? foto : null)
       for (const x of extras) for (let k = 0; k < n; k++) await registrarEntrega(obra.id, usuario.id, { ...base, ...x })

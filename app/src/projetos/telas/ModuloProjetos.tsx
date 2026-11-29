@@ -19,6 +19,8 @@ import { TelaAEntregar, TelaDistribuicao } from './TelaDistribuicao'
 import { TelaAgora } from './TelaAgora'
 import { TelaPessoa, TelaPessoas } from './TelaPessoas'
 import { TelaPranchaBase, type AlvoPrancha } from './TelaPranchaBase'
+import { FormDevolucaoLote, TelaAbas, type AbaProjetos } from './TelaAbas'
+import { abasLigadas } from '../chave_abas'
 import { Mensagem } from './comum'
 import { avisoDoEnvio } from '../aviso_sync'
 import '../projetos.css'
@@ -44,6 +46,9 @@ export type TelaProjetos =
   | { nome: 'recolher'; documentoId: string; entregaId?: string }
   | { nome: 'empresas' }
   | { nome: 'acoes' }
+  // protótipo em abas (29/11/2026), só com a chave de teste ligada (projetos/chave_abas.ts)
+  | { nome: 'abas'; aba: AbaProjetos; grupo?: string }
+  | { nome: 'retirar-lote'; entregas: string[]; titulo?: string }
 
 export interface Contexto {
   usuario: UsuarioLocal
@@ -75,7 +80,9 @@ export function ModuloProjetos({
   aoPerderObra: () => void
 }) {
   const { estado, sincronizarAgora } = usarSincronizacao(usuario.id, obra.id, aoPerderObra)
-  const [tela, setTela] = useState<TelaProjetos>(() => (history.state?.projetos as TelaProjetos) ?? { nome: 'obra' })
+  // com a chave de teste ligada, o módulo abre nas abas novas (Trocar); sem ela, no painel da obra, como antes
+  const entrada: TelaProjetos = abasLigadas() ? { nome: 'abas', aba: 'trocar' } : { nome: 'obra' }
+  const [tela, setTela] = useState<TelaProjetos>(() => (history.state?.projetos as TelaProjetos) ?? entrada)
   const [dados, setDados] = useState<DadosProjetos | null>(null)
   const [mensagem, setMensagem] = useState<{ texto: string; tipo: 'ok' | 'erro' } | null>(null)
 
@@ -91,7 +98,7 @@ export function ModuloProjetos({
     const aoVoltar = (e: PopStateEvent) => {
       if (e.state?.tela === 'projetos') {
         setMensagem(null)
-        setTela((e.state.projetos as TelaProjetos) ?? { nome: 'obra' })
+        setTela((e.state.projetos as TelaProjetos) ?? entrada)
       }
     }
     window.addEventListener('popstate', aoVoltar)
@@ -184,6 +191,12 @@ export function ModuloProjetos({
       break
     case 'acoes':
       conteudo = <TelaAcoes ctx={ctx} />
+      break
+    case 'abas':
+      conteudo = <TelaAbas ctx={ctx} aoSair={aoSair} aba={tela.aba} grupo={tela.grupo} />
+      break
+    case 'retirar-lote':
+      conteudo = <FormDevolucaoLote ctx={ctx} entregas={tela.entregas} titulo={tela.titulo} />
       break
   }
   return (

@@ -7,7 +7,7 @@ Uso (no PC, com internet, na raiz do repositório):
     py pipeline/backup_semanal.py --entrar
         Primeira vez (e quando o login vencer): pede o e-mail e o código, como o app, e guarda o
         login neste PC (%LOCALAPPDATA%\\SistemaObra\\sessao_supabase.json, fora do repositório).
-    py pipeline/backup_semanal.py --destino "C:\\Users\\nicol\\Nicolas\\09_ESTAGIO\\Backup Sistema Obra"
+    py pipeline/backup_semanal.py --destino "<pasta do backup>"
         Faz o backup sem perguntar nada: usa o login guardado.
 
 O que faz, nesta ordem:

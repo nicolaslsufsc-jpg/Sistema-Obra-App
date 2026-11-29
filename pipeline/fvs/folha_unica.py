@@ -5,7 +5,7 @@ as janelas das pranchas, cada uma no lugar dela, dá o mesmo que plotar o Model:
 
     1. acha a janela de cada prancha (o maior recorte do PDF, que não é a folha inteira);
     2. acha o encaixe entre as pranchas pelas peças que aparecem em mais de uma: deslocamento e, se a
-       prancha foi plotada em outra escala (o Trecho 2 do 2º pavimento da obra piloto está 2,8% menor), escala;
+       prancha foi plotada em outra escala (por exemplo, 2,8% menor), escala;
     3. leva os textos e as linhas de pilar e viga para a folha e usa o mesmo leitor das pranchas
        (estrutura.ler_pecas). Viga cortada pela borda de uma prancha agora vem inteira;
     4. desenha cada janela no lugar dela e corta em tiles, nos níveis de sempre e em mais alguns,

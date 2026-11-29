@@ -8,9 +8,9 @@ De onde vem cada um:
 - Consolo: na forma, o retângulo da camada `consolo` com o rótulo "CONSOLO Pxx" apontando para ele.
   Nos pavimentos tipo a mesma camada guarda outros desenhos (hachura de rebaixo), por isso só vale o
   desenho encostado no pilar que o rótulo nomeia. Detalhe: as pranchas "DETALHAMENTO DOS CONSOLOS"
-  (quadros com título "CONSOLO P102=P103").
+  (quadros com título "CONSOLO P60=P61").
 - Capitel ("maciço no pilar" no projeto): a forma não marca. A lista de pilares vem das pranchas
-  "LAJE ... - MACIÇOS" (títulos "ARMADURA DO MACIÇO NO PILAR (P67 - P102/102a - P123)"). Na planta,
+  "LAJE ... - MACIÇOS" (títulos "ARMADURA DO MACIÇO NO PILAR (P67 - P60/60a - P123)"). Na planta,
   o capitel é um anel em volta do pilar.
 
 Parte pura (nomes, anel, distribuição entre os pilares do par) testada em
@@ -38,7 +38,7 @@ def _limpo(texto: str) -> str:
 
 
 def nomes_do_consolo(texto: str) -> list[str]:
-    """"2xCONSOLO P102=P103" ou "CONSOLO P219=P220=..." -> ["P102", "P103"]. Outro texto: []."""
+    """"2xCONSOLO P60=P61" ou "CONSOLO P219=P220=..." -> ["P60", "P61"]. Outro texto: []."""
     t = _limpo(texto)
     t = re.sub(r"^\d+\s*x\s*", "", t, flags=re.I)
     t = re.sub(r"\s+ESC[\s.:].*$", "", t, flags=re.I)  # "CONSOLO P81 ESC 1:25": o título com a escala embaixo
@@ -49,9 +49,9 @@ def nomes_do_consolo(texto: str) -> list[str]:
 
 
 def nomes_do_macico(texto: str) -> list[str]:
-    """"ARMADURA DO MACIÇO NO PILAR (P67 - P102/102a - P123)" -> ["P67", "P102", "P102a", "P123"].
+    """"ARMADURA DO MACIÇO NO PILAR (P67 - P60/60a - P123)" -> ["P67", "P60", "P60a", "P123"].
 
-    "P78a/78aa" é P78a e P78aa: o que vem depois da barra repete o número com outra letra."""
+    "P76a/76aa" é P76a e P76aa: o que vem depois da barra repete o número com outra letra."""
     t = _limpo(texto)
     # 24/11 (campo, P67 do 3º): dois títulos podem vir no mesmo bloco de texto ("...(P69 - P122) ARMADURA DO
     # MACIÇO NO PILAR (P67 - ...)"); lê cada parêntese. O espaço sem traço ("P200 P213") também separa.
@@ -236,7 +236,7 @@ def marcar_macico_na_forma(pecas: list[dict], cubetas) -> list[str]:
 
 
 def base_do_nome(nome: str) -> str:
-    """"P78aa" -> "P78": os pilares do mesmo par (P78, P78a, P78aa) têm a mesma base."""
+    """"P76aa" -> "P76": os pilares do mesmo par (P76, P76a, P76aa) têm a mesma base."""
     m = re.match(r"^(P\d+)", nome)
     return m.group(1) if m else nome
 
@@ -248,7 +248,7 @@ def pilar_pelo_numero(nome: str, nomes, so_detalhe=None) -> tuple[str | None, st
     so_detalhe: nomes do pavimento que estão na planta só para o detalhe (sem ficha), do pacote;
     None quando não há pacote (peças lidas do servidor, que não guarda isso).
     Nome exato ganha. Senão, os da mesma base_do_nome (a regra do capitel, acima), tirando os só de
-    detalhe. Um candidato: ele. Dois ou mais (pares do 2º, P102a e P102aa) sem saber qual é o só de
+    detalhe. Um candidato: ele. Dois ou mais (pares do 2º, P60a e P60aa) sem saber qual é o só de
     detalhe: o nome mais curto, e volta um aviso para o relatório.
     Devolve (nome escolhido ou None, aviso ou None)."""
     if nome in nomes:
@@ -336,7 +336,7 @@ def distribuir_partes(pecas: list[dict], consolos: dict[str, list[list[float]]],
             rel["capitel_sem_pilar"].append(nome)
             continue
         if any(pt["tipo"] == "capitel" for pt in alvo.get("partes") or []):
-            continue  # P78a/78aa: os dois nomes caem no mesmo pilar com ficha
+            continue  # P76a/76aa: os dois nomes caem no mesmo pilar com ficha
         parte = {"tipo": "capitel", "polys": [anel]}
         if d:
             parte["detalhe"] = d

@@ -46,7 +46,7 @@ ESPACO_DE_IDS = uuid.UUID("0c6f9a52-6a0b-4b7e-8f3d-2b9c7a4e1d10")
 FUSO = dt.timezone(dt.timedelta(hours=-3))
 # C (conforme), NC (não conforme), NA (não aplicável). Até 08/11/2026 eram A e R; o app lê os dois.
 RESULTADO = {"Aprovado": "C", "Reprovado": "NC", "N/A": "NA"}
-RE_PECA = re.compile(r"^([PV])(\d+[A-Z]{0,2})$")  # duas letras: P102aa, par do 2º
+RE_PECA = re.compile(r"^([PV])(\d+[A-Z]{0,2})$")  # duas letras: P60aa, par do 2º
 RE_O_NO_LUGAR_DE_ZERO = re.compile(r"^([PV]\d+)O$")
 
 

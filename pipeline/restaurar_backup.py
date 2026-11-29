@@ -91,10 +91,36 @@ def _tirar_somente_leitura(funcao, caminho, _erro) -> None:
     funcao(caminho)
 
 
+# Arquivo-marca da pasta de trabalho: só se apaga "zip" e "pg" de pasta que o restaurador criou
+# (revisão de segurança de 29/11: um --pasta errado não pode levar embora o que é de outra coisa).
+MARCA = ".restauracao_sistema_obra"
+
+
+def preparar_pasta(trabalho: pathlib.Path) -> None:
+    """Cria a pasta de trabalho com a marca. Pasta que já existe sem a marca só é aceita se não tiver
+    nada que a restauração apague (zip, pg)."""
+    trabalho.mkdir(parents=True, exist_ok=True)
+    marca = trabalho / MARCA
+    if marca.is_file():
+        return
+    sobras = [n for n in ("zip", "pg") if (trabalho / n).exists()]
+    if sobras:
+        raise ErroRestauracao(
+            f"a pasta {trabalho} já tem {' e '.join(sobras)}, mas não tem a marca {MARCA} do restaurador. "
+            "Para não apagar o que pode ser de outra coisa, nada foi feito. "
+            "Se for uma pasta de ensaio antiga do restaurador (as criadas antes de 30/11/2026, como "
+            "Backup Sistema Obra\\restauracao), apague essa pasta inteira no Explorador de Arquivos e rode de novo. "
+            "Senão, rode com --pasta apontando para uma pasta nova."
+        )
+    marca.write_text("Pasta de trabalho do restaurar_backup.py (Sistema Obra). Pode apagar a pasta inteira.\n", encoding="utf-8")
+
+
 def apagar_pasta(pasta: pathlib.Path) -> None:
-    """Apaga a pasta de uma restauração anterior. No Windows, pasta ou arquivo marcado como
-    "somente leitura" (achado no ensaio de 29/11 numa pasta de planta) dava "Acesso negado": tira a
-    marca e apaga de novo."""
+    """Apaga a pasta de uma restauração anterior (zip ou pg dentro da pasta de trabalho marcada).
+    No Windows, pasta ou arquivo marcado como "somente leitura" (achado no ensaio de 29/11 numa pasta
+    de planta) dava "Acesso negado": tira a marca e apaga de novo."""
+    if not (pasta.parent / MARCA).is_file():
+        raise ErroRestauracao(f"não apago {pasta}: a pasta {pasta.parent} não tem a marca {MARCA} do restaurador")
     shutil.rmtree(pasta, onexc=_tirar_somente_leitura)
 
 
@@ -766,7 +792,7 @@ def main(argv: list[str] | None = None) -> int:
         trabalho = bk.pasta_da_opcao(args.pasta) if args.pasta else caminho_zip.parent / "restauracao"
         if exp.dentro_de_repositorio(trabalho):
             raise ErroRestauracao(f"a pasta {trabalho} fica dentro de um repositório git. Dados de obra não entram no repositório.")
-        trabalho.mkdir(parents=True, exist_ok=True)
+        preparar_pasta(trabalho)
         print(f"Backup: {caminho_zip}")
         print(f"Pasta de trabalho: {trabalho}")
         print("1/3 Abrindo o zip...")

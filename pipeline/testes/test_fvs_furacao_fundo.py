@@ -127,7 +127,7 @@ class TestPilaresDaPrancha(unittest.TestCase):
             if pts is cinza:
                 return Res(True, None)
             if pts is branco:
-                return Res(False, "duas soluções parecidas (5 e 5 pontos)")
+                return Res(False, "duas soluções parecidas (4 e 4 pontos)")
             return Res(False, "poucos pontos em comum (0; mínimo 4)")
 
         lida = {"nome": "EXE.SP.EX.006.TERREOXABF-R02", "pilares": [], "escala": 100, "pagina": (1200, 900, None),

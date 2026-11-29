@@ -25,7 +25,7 @@ Branch: `claude/app-documentos-112f59` (parte do PR #42).
     - tela com conta (`telas.e2e.test.ts`): o Documentos aparece no menu, abre sem exemplos e o gestor vê "Cadastrar";
     - tela sem conta: 375 e 1280;
     - "Baixar do servidor": 375 e 768;
-    - obra real (dado fora do repositório): os 48 PES da empresa, com o arquivo e a revisão de cada um, entram no Postgres de teste com a migração (teste temporário, fora do git).
+    - obra real (dado fora do repositório): os PES da empresa (algumas dezenas), com o arquivo e a revisão de cada um, entram no Postgres de teste com a migração (teste temporário, fora do git).
 - **Pacote da obra:** o `exportar_bancada.py` e, desde 20/11 ("pode" do Nicolas), o `compactar_pacote.py` levam `documentos/` (indice.json + arquivos) e o app lê (`pacote.ts`). No compactar: `--documentos PASTA` (documentos.json, mesma conferência do exportar) ou, sem a opção, o `documentos/indice.json` que já estiver na pasta da obra, com cada arquivo conferido (tipo, 10 MB, SHA-256). Testes em `pipeline/testes/test_fvs_compactar.py`.
 
 ## Status (09/11/2026)
@@ -206,3 +206,18 @@ O banco só conhece obras: não existe tabela de empresa. Duas saídas:
 - Registros dos módulos: a área de laje (gravada em `area_id`) conta como local verificado; números com ponto do milhar ("11.728").
 - A folha cabe na tela: sem largura mínima; abaixo de 700 px cada linha vira cartão com o nome da coluna.
 - Obra montada pela Nova obra (`origem: nova_obra` na meta do pacote, #57) não recebe os documentos de exemplo; se o aparelho já tinha semeado, eles saem ao abrir o módulo.
+
+## Movido de docs/modulos/4_documentos.md em 29/11/2026
+
+Texto tirado do arquivo do módulo na limpeza de 29/11/2026, sem mudança, na ordem original.
+
+## Status (21/11/2026): baixar para usar offline, opcional
+Branch `app/documentos-com-conta` (saiu da `main` 192df40). Pedido do Nicolas, repassado pelo Professor: "quero q seja opcional baixar projetos e ifcs docs e tals". Documentos e Projetos já aparecem no menu com conta desde a 192df40.
+- **Com conta, nada baixa sozinho.** Na tela do documento há o botão **"Baixar para usar offline (X KB)"**. Em cada pasta (categoria) da lista há o **"Baixar a pasta para usar offline · N arquivos, X KB"**. Quem já baixou vê **"Apagar do aparelho"** (ou "Apagar a pasta do aparelho"), que pede confirmação e avisa que o arquivo continua no servidor. Na lista, o documento baixado ganha o selo "No aparelho" e o rodapé mostra quanto está baixado. Sem internet, o botão avisa "Sem internet agora. Baixe quando tiver sinal."
+- **Onde fica:** no Cache Storage do navegador, num cache só do módulo (`sistema-obra-documentos-offline`, arquivo `app/src/documentos/offline.ts`). **O núcleo não foi mexido:** não é o banco local nem o cache do service worker. Cada arquivo baixado é conferido por tamanho e SHA-256 com a linha de `arquivos`, como no IFC (#53); se não conferir, não guarda e a tela manda avisar o gestor. A pasta é baixada um arquivo de cada vez, pula o que já está no aparelho, e um erro não para os outros.
+- **Sem conta:** nada muda. Os arquivos já estão no aparelho, e os botões não aparecem.
+- **Testes:**
+  - `offline.test.ts`: nada baixa sozinho; pasta com SHA-256, pular e erro isolado; o baixado abre sem internet; apagar;
+  - bancada `app/dev/documentos.html` (com conta, obra EXE, servidor falso): baixar e apagar por documento e por pasta, em 375 e 768.
+- **Escopo por empresa:** a RLS do `doc_documentos` é por obra. Quem tem acesso à obra vê os documentos dela, tanto os "obra" quanto os "empresa", que são cópias por obra. Ver os da própria empresa em todas as obras precisa de vínculo pessoa→empresa no núcleo. A proposta foi para o Professor, sem código.
+- **Projetos:** avisado em 21/11. Ainda não se aplica: hoje o Projetos não guarda PDF de prancha, só os dados da folha a partir de duas listas CSV. Quando tiver conta e PDF do servidor, segue o mesmo padrão: cache próprio `sistema-obra-projetos-offline`, conferência por SHA-256, botões por folha e por pasta.

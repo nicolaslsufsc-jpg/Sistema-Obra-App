@@ -1,4 +1,6 @@
-# Contrato de dados do núcleo (dono: sessão Núcleo)
+# Contrato de dados do núcleo
+
+Só muda pelo Professor (regra no `CLAUDE.md`).
 
 Versão 1.7, 21/11/2026. v1: validado a partir do rascunho v0 e transformado em migração. v1.1: biblioteca de sincronização do app. v1.2: exportação de obra. v1.3: pessoas da obra, caminho seguro, correções da revisão da exportação. v1.4: casca do app com registro de módulos (`app/src/modulos.ts`). v1.5 (18/11/2026): volta ao último módulo ao reabrir e betas fora do menu. v1.6 (21/11/2026): convites (pessoa na obra antes de ter e-mail ou conta). v1.7 (21/11/2026): dados lidos de um sistema oficial (locais do sistema, local_id nas verificações, importações).
 
@@ -129,7 +131,7 @@ import { ModuloFvs } from './fvs/telas/ModuloFvs'
 ```
 
 - Sem `Tela`, o botão aparece desativado como "em construção". Com `Tela`, fica ativo.
-- Com `foraDoMenu: true`, o módulo não aparece no menu nem abre, e o código continua (desde 18/11/2026: Projetos, Relatórios e IFC; o menu mostra FVS, Concreto e Documentos). Só o build dos testes de tela liga `VITE_TESTE_MODULOS_FORA_DO_MENU=1`, que deixa abrir também os de fora do menu; na produção ele não existe.
+- Com `foraDoMenu: true`, o módulo não aparece no menu nem abre, e o código continua (hoje, 29/11/2026, só o Relatórios; o menu mostra FVS, Projetos (beta), Concreto, Documentos, IFC e Mapa do canteiro (beta)). Só o build dos testes de tela liga `VITE_TESTE_MODULOS_FORA_DO_MENU=1`, que deixa abrir também os de fora do menu; na produção ele não existe.
 - A tela recebe `{ usuario, obra, aoSair, aoPerderObra }` (`PropsModulo`). Passe `aoPerderObra` para `usarSincronizacao`; chame `aoSair()` para voltar ao menu.
 - Ao abrir o módulo, a casca empilha `{ tela: id }` no histórico (ex.: `{ tela: 'concreto' }`). As telas internas do módulo empilham estados com o mesmo `tela: id` e o que mais precisarem (o Concreto usa `{ tela: 'concreto', concreto: <tela interna> }`).
 - O "voltar" do Android: enquanto o estado do histórico tiver `tela: id`, quem cuida é o módulo; quando volta para um estado sem isso, a casca mostra o menu.

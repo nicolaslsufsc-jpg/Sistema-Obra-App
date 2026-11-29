@@ -167,7 +167,7 @@ export class BancoLocal extends Dexie {
 
   /** Apaga tudo que foi baixado (troca de usuário no mesmo aparelho). A fila fica. */
   async esquecerTudoBaixado(): Promise<void> {
-    // Antes percorria registro por registro (filter + delete): com a obra real no S23 (~65 mil
+    // Antes percorria registro por registro (filter + delete): com uma obra inteira no celular (dezenas de mil
     // registros) o Sair levava dezenas de segundos sem mudar a tela (22/11/2026). Agora: guarda só
     // os registros ainda não enviados, esvazia a tabela de uma vez e põe esses de volta.
     // Todo registro com pendente = 1 tem item na fila (gravados e confirmados na mesma transação),

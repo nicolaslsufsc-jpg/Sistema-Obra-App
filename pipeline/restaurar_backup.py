@@ -44,6 +44,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -85,10 +86,22 @@ def backup_mais_novo(pasta: pathlib.Path) -> pathlib.Path:
     return todos[-1]
 
 
+def _tirar_somente_leitura(funcao, caminho, _erro) -> None:
+    os.chmod(caminho, stat.S_IWRITE)
+    funcao(caminho)
+
+
+def apagar_pasta(pasta: pathlib.Path) -> None:
+    """Apaga a pasta de uma restauração anterior. No Windows, pasta ou arquivo marcado como
+    "somente leitura" (achado no ensaio de 29/11 numa pasta de planta) dava "Acesso negado": tira a
+    marca e apaga de novo."""
+    shutil.rmtree(pasta, onexc=_tirar_somente_leitura)
+
+
 def extrair(caminho_zip: pathlib.Path, trabalho: pathlib.Path) -> pathlib.Path:
     destino = trabalho / "zip"
     if destino.exists():
-        shutil.rmtree(destino)
+        apagar_pasta(destino)
     with zipfile.ZipFile(caminho_zip) as z:
         ruim = z.testzip()
         if ruim:
@@ -118,7 +131,7 @@ class Banco:
     def subir_novo(self) -> None:
         self.parar()
         if self.dados.exists():
-            shutil.rmtree(self.dados)
+            apagar_pasta(self.dados)
         subprocess.run([self._pg("initdb.exe"), "-D", str(self.dados), "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.Popen([self._pg("pg_ctl.exe"), "-D", str(self.dados), "-l", str(self.log),
@@ -282,12 +295,13 @@ def _conferir_arquivos(conn, pasta_obra: pathlib.Path, obra: str, codigo: str, p
         saida.append(f"  DIFERENTE do registrado: {c}")
     if faltam or errados:
         problemas.append(f"{codigo}: {len(faltam)} arquivo(s) faltando e {len(errados)} diferente(s)")
-    # quem aponta para arquivo (fotos, laudos, documentos, plantas). Não há chave estrangeira (a fila
+    # quem aponta para arquivo (fotos, laudos, documentos, plantas, assinaturas da entrega). Não há chave estrangeira (a fila
     # dos aparelhos manda as tabelas em qualquer ordem): vale o nome da coluna, uuid terminado em _id.
     apontam = conn.execute("""
         select table_name, column_name from information_schema.columns
         where table_schema = 'public' and data_type = 'uuid'
-          and (column_name like '%%arquivo_id' or (table_name = 'plantas' and column_name in ('manifest_id', 'pacote_id')))
+          and (column_name like '%%arquivo_id' or (table_name = 'plantas' and column_name in ('manifest_id', 'pacote_id'))
+               or (table_name = 'distribuicao_eventos' and column_name = 'assinatura_id'))
         order by 1, 2""").fetchall()
     for nome, coluna in apontam:
         if "obra_id" not in _colunas(conn, nome):

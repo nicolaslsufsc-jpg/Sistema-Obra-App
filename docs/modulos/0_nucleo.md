@@ -1,21 +1,20 @@
 # Módulo 0: Núcleo
 
+| Onde | O que está lá |
+|---|---|
+| No site oficial (ramo `site`, 23/11/2026) | login por código; sincronização sólida (C1 a C5 de `0_nucleo_sincronizacao.md`); plantas pelo servidor; migrações até `20261121160000` no repositório, convites incluída (o que está aplicado no oficial: conferir na lista abaixo) |
+| Na main e no app de testes (28/11/2026) | `registrarVarios` (vários registros numa transação, 24/11); blocos novos na sincronização: redesenhos, formulários, tratativas da FVS e nomes de recinto (este só no build de testes); 9 migrações novas (22/11 a 28/11); convites usados pela Nova obra (`nova_obra/publicar.ts`) |
+| Parado / falta | `20261128120000_fvs_nomes_recinto.sql` fora do oficial; lista de migrações abaixo sem as de 18/11 em diante (conferir); Cloudflare: `NOMES_PROIBIDOS` e Access (não sei, conferir) |
+
+Próximo passo: quando o Nicolas liberar, levar a migração `20261128120000_fvs_nomes_recinto.sql` ao oficial e deixar `NOMES_RECINTO_LIGADO` (`fvs/tabelas.ts`) fixo em `true`.
+
 Branch: `modulo/nucleo`
 
 Histórico e detalhe: docs/historico/0_nucleo.md (entregas por extenso, tudo o que foi feito por data, pedidos dos módulos já atendidos, tabela completa das migrações).
+Desde 29/11/2026 o histórico guarda também a lista de entregas, o status de 07/11 e a lista antiga de próximos passos.
 
 ## Objetivo
 Base comum de todos os módulos: estrutura do repositório, banco, login, sincronização offline, casca do app (PWA) e export por obra.
-
-## Entregas (resumo)
-1. Esqueleto do monorepo (`app/`, `pipeline/`, `supabase/`): feito (03/11).
-2. Migração das tabelas do núcleo com RLS: feita e aplicada no Supabase (03/11). Nicolas é admin.
-3. Casca da PWA (login por e-mail, escolher obra, menu, offline, `storage.persist()`): feita (03/11), testada pelo Nicolas no PC e no celular.
-4. Biblioteca de sincronização (fila em Dexie, envio, baixa por cursor): feita (03/11).
-5. Export completo de uma obra (`pipeline/exportar_obra.py`): feito e testado contra o Supabase real (03/11).
-6. Cadastro das obras: obra TESTE aplicada (03/11); obra piloto com SQL pronto, aguardando decisão.
-7. Publicação no Cloudflare Pages: publicado em 17/11/2026 (`https://sistema-obra-1po.pages.dev`, ramo `site` do repositório `Sistema-Obra` desde 18/11). Falta: esconder `NOMES_PROIBIDOS` (Encrypt), ligar o Access e testar no celular.
-8. Plantas pelo servidor, sem .zip (18/11/2026): com login, o menu da obra baixa sozinho as plantas vigentes que faltam no aparelho, conferidas pelo SHA-256.
 
 ## Dados confirmados (03/11/2026)
 - Repositório: `nicolaslsufsc-jpg/Sistema-Obra-App`, público, desde 18/11/2026 (começou sem histórico). O antigo `nicolaslsufsc-jpg/Sistema-Obra` ficou privado, com o histórico, e o Cloudflare publica o ramo `site` dele (ver CLAUDE.md, "Dois repositórios").
@@ -48,15 +47,9 @@ Resumo, uma linha por migração (tabela completa no histórico):
 - `20261128120000_fvs_nomes_recinto.sql` (FVS, branch `fvs/nome-recinto-28-11`): **Não aplicada no oficial** (o Nicolas ainda não quer levar coisa nova ao oficial, 28/11). O Professor aplica só no servidor de testes
 
 Seeds: `seed/01_obra_teste.sql` (PR 2) aplicado em São Paulo (04/11), a obra TESTE existe com 3 pavimentos. `seed/02_obra_exemplo.sql` aplicado em São Paulo em 18/11/2026 com o "pode" do Nicolas: obra EXE ("Obra Exemplo", fictícia) com 5 pavimentos, para o teste do servidor com login.
-No projeto antigo dos EUA só as 4 do núcleo chegaram a ser aplicadas (03/11); as do Concreto e do Projetos nunca entraram lá.
 
 ## Dono de
 `docs/01_ARQUITETURA.md`, `docs/02_CONTRATO_NUCLEO.md`, tabelas do núcleo, biblioteca de sincronização.
-
-## Status
-**Rumo desde 07/11/2026: app de um usuário sem conta, uma sessão, uma branch `app/local` (`docs/03_APP_LOCAL.md`).** Parte 1 (base: PRs #21 a #25 na `main`) e parte 2 (casca sem conta, arquivo `.obra`, pasta de salvamento automático) feitas em 07/11; a parte 3 (pacote da obra piloto + FVS no modo local) é a próxima.
-
-Entregas 1 a 5 prontas. Casca pronta para os módulos entrarem em paralelo (registro `app/src/modulos.ts`, 04/11). Servidor em São Paulo (04/11) com as migrações do núcleo, Concreto, Projetos e FVS e a obra TESTE; login por código configurado (e-mail pelo Gmail do Nicolas); todas as migrações da `main` aplicadas (Relatórios em 07/11); falta o Nicolas testar a sincronização e a exportação. Rodada de segurança e velocidade em 07/11 (lista de permissões do navegador, link seguro, sincronização em paralelo, Projetos sob demanda). App testado aqui contra o PostgREST 13.0.7 (o mesmo programa que o Supabase usa) e no Chromium, e pelo Nicolas no PC e no celular contra o Supabase real (login, obra TESTE). Instalação e uso sem internet no celular dependem da publicação (entrega 7).
 
 ## Como testar
 - Banco (migrações e RLS): `bash supabase/testes/rodar_testes.sh`; no PC do Nicolas (Windows): `python supabase/testes/rodar_testes_windows.py`.
@@ -64,13 +57,6 @@ Entregas 1 a 5 prontas. Casca pronta para os módulos entrarem em paralelo (regi
 - App contra PostgREST de verdade + telas no Chromium: `E2E=1 bash supabase/testes/rodar_integracao.sh`.
 - Os três rodam sozinhos no GitHub em cada PR (`.github/workflows/testes.yml`). PR com ✗ não está pronto.
 - Conferência de migração no Supabase sem login: ver o parágrafo em "Migrações aplicadas no Supabase".
-
-## Próximo passo
-0. Parte 3 do app local: pacote da obra piloto e FVS no modo sem conta (`docs/03_APP_LOCAL.md`).
-1. Nicolas: entrar no app (PC e celular), abrir a TESTE e rodar `exportar_obra.py TESTE` contra o servidor novo. Entrar de novo também no `importar_lista.py` (apagar `%LOCALAPPDATA%\SistemaObra\sessao_supabase.json`), porque a sessão guardada era do servidor antigo.
-2. Nicolas: pausar o projeto antigo `wtptoyvyypaeotxiqupy` (Project Settings > General > Pause) e apagar uma semana depois.
-3. Entrega 7: Nicolas cria a conta no Cloudflare Pages e segue `app/README.md`, "Publicar". Depois, teste no celular.
-4. Atender os pedidos dos módulos que chegarem (tabela abaixo).
 
 ## Pendências (decisão do Nicolas)
 - **Seed da obra piloto**: só nome da obra (agora "nome da obra piloto") e pavimentos. Aplicar agora ou só depois do ok da empresa?

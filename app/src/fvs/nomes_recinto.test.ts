@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { comNomesDeRecinto, ehCodigoDeRecinto, ehNomeProvisorio, ehRecinto, faltaONome, limparNome, nomesVigentes, pecasComNomes, textoDeQuemNomeou, type LinhaDeNomeDeRecinto } from './nomes_recinto'
+import { chaveDoNome, comNomesDeRecinto, ehCodigoDeRecinto, ehNomeProvisorio, ehRecinto, faltaONome, limparNome, nomesVigentes, pecasComNomes, textoDeQuemNomeou, type LinhaDeNomeDeRecinto } from './nomes_recinto'
 import type { ElementoPacote } from './pacote'
 import { lembrarComodo, lembrarNomesDados, nomeDaPeca } from './comodos'
 
@@ -114,6 +114,11 @@ describe('nome de recinto dado no app (28/11/2026)', () => {
     expect(nomeDaPeca({ id: 'rc2', nome: 'RC-02' })).toBe('RC-02 · Escada de serviço')
     lembrarNomesDados(new Map())
     expect(nomeDaPeca({ id: 'rc2', nome: 'RC-02' })).toBe('RC-02 · Escada 2')
+  })
+
+  it('nome repetido (rodada 13): compara sem acento, sem maiúscula e sem espaço sobrando', () => {
+    expect(chaveDoNome('  Depósito   de MATERIAIS ')).toBe(chaveDoNome('deposito de materiais'))
+    expect(chaveDoNome('Depósito 1')).not.toBe(chaveDoNome('Depósito 2'))
   })
 
   it('o painel diz quem deu o nome e quando', () => {

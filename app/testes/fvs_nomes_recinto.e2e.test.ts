@@ -222,6 +222,133 @@ suite('nome de recinto dado no app (bancada, Chrome)', () => {
 
   for (const [largura, altura] of [
     [375, 812],
+    [768, 1024],
+    [1024, 768],
+  ] as const) {
+    it(`${largura}x${altura}, ligado: rodada 13 (cursor, avisos, nome repetido, nome de 120 letras, a planta fica onde estava)`, async () => {
+      const { contexto, p, erros } = await abrir(ligado, largura, altura)
+      const painel = p.getByTestId('fvs-painel')
+      const aviso = p.getByTestId('fvs-recinto-aviso')
+      const foco = () =>
+        p
+          .waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'fvs-recinto-campo', null, { timeout: 3000 })
+          .then(() => 'fvs-recinto-campo', () => p.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)))
+      const vista = (): Promise<{ lat: number; lng: number; zoom: number }> =>
+        p.evaluate(() => {
+          const m = (window as any).__fvMapa
+          return { ...m.getCenter(), zoom: m.getZoom() }
+        })
+      // o centro de antes continua na tela, com o mesmo zoom (o Leaflet arredonda o zoom em 0,25)
+      const naTela = (c: { lat: number; lng: number }): Promise<boolean> => p.evaluate((c: any) => (window as any).__fvMapa.getBounds().pad(-0.2).contains(c), c)
+      // nada rola de lado: nem a página, nem o painel
+      const semRolagem = async () => {
+        expect(await rolagem(p)).toBeLessThanOrEqual(0)
+        expect(await painel.evaluate((e: HTMLElement) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+      }
+      await noRecinto(p, 'Escada 2')
+
+      // o cursor vai para o campo também na 2ª vez
+      await p.getByTestId('fvs-recinto-dar-nome').click()
+      expect(await foco()).toBe('fvs-recinto-campo')
+      await p.getByTestId('fvs-recinto-nome').getByRole('button', { name: 'Cancelar' }).click()
+      await p.getByTestId('fvs-recinto-dar-nome').click()
+      expect(await foco()).toBe('fvs-recinto-campo')
+
+      // vazio ou só espaços: diz por quê; no limite de 120 também
+      const campo = p.getByTestId('fvs-recinto-campo')
+      await campo.fill('')
+      expect(await aviso.innerText()).toBe('Escreva o nome para salvar.')
+      await campo.fill('    ')
+      expect(await aviso.innerText()).toBe('Escreva o nome para salvar.')
+      expect(await p.getByTestId('fvs-recinto-salvar').isDisabled()).toBe(true)
+      const longo = ('Depósito de materiais da obra ').repeat(5) // 150 letras: o campo para em 120
+      await campo.fill('')
+      await campo.pressSequentially(longo.slice(0, 137), { delay: 0 })
+      expect((await campo.inputValue()).length).toBe(120)
+      expect(await aviso.innerText()).toBe('Chegou ao limite de 120 letras.')
+      await semRolagem()
+      if (PRINTS) await p.screenshot({ path: path.join(PRINTS, `r13_limite_${largura}${larga}.png`) })
+
+      // salvar o nome comprido: a planta fica onde estava (não volta para a vista inteira)
+      // espera a planta parar (o voo da busca e o painel abrindo mexem nela)
+      let antes = await vista()
+      for (let i = 0; i < 20; i++) {
+        await p.waitForTimeout(150)
+        const agora = await vista()
+        if (agora.zoom === antes.zoom && agora.lat === antes.lat && agora.lng === antes.lng) break
+        antes = agora
+      }
+      await p.getByTestId('fvs-recinto-salvar').click()
+      const salvo = longo.slice(0, 120).trim()
+      await nomeNoPainel(p, salvo)
+      await p.waitForTimeout(300)
+      const depois = await vista()
+      expect(Math.abs(depois.zoom - antes.zoom)).toBeLessThanOrEqual(0.25)
+      expect(await naTela(antes)).toBe(true)
+      // nome comprido: o botão do recinto na lista quebra linha e nada rola de lado
+      const chip = painel.locator('.fv-chip', { hasText: 'Depósito de materiais' })
+      expect(await chip.evaluate((e: HTMLElement) => e.getBoundingClientRect().right <= e.parentElement!.getBoundingClientRect().right + 1)).toBe(true)
+      await semRolagem()
+      if (PRINTS) await p.screenshot({ path: path.join(PRINTS, `r13_nome_120_${largura}${larga}.png`) })
+
+      // nome repetido no pavimento: avisa antes, mas deixa gravar
+      await p.locator('.fv-cab button').click()
+      await buscar(p, 'RC-01')
+      await nomeNoPainel(p, 'RC-01')
+      await p.getByTestId('fvs-recinto-dar-nome').click()
+      await p.getByTestId('fvs-recinto-campo').fill('deposito DE materiais da obra Depósito de materiais da obra Depósito de materiais da obra Depósito de materiais da obra')
+      expect(await aviso.innerText()).toBe('Já existe um recinto com esse nome neste pavimento (RC-02). Pode salvar assim mesmo.')
+      await p.getByTestId('fvs-recinto-campo').fill('Casa de bombas')
+      expect(await aviso.count()).toBe(0)
+      await p.getByTestId('fvs-recinto-campo').fill(salvo.toUpperCase())
+      await aviso.waitFor()
+      if (PRINTS) await p.screenshot({ path: path.join(PRINTS, `r13_repetido_${largura}${larga}.png`) })
+      await p.getByTestId('fvs-recinto-salvar').click()
+      await nomeNoPainel(p, salvo.toUpperCase())
+
+      // a busca mostra o código junto, e leva ao recinto certo
+      const opcoes: string[] = await p.evaluate(() => [...document.querySelectorAll('#fv-lista option')].map((o) => (o as HTMLOptionElement).value))
+      expect(opcoes.filter((o) => /^RC-0[12] · /.test(o) && o.toLowerCase().includes('depósito')).length).toBe(2)
+      await p.locator('.fv-cab button').click()
+      await buscar(p, opcoes.find((o) => o.startsWith('RC-02 · '))!)
+      await nomeNoPainel(p, salvo)
+      expect(await painel.locator('.fv-inf').innerText()).toContain('RC-02')
+      await semRolagem()
+      expect(erros).toEqual([])
+      await contexto.close()
+    }, 180_000)
+  }
+
+  for (const [largura, altura] of [
+    [375, 812],
+    [1024, 768],
+  ] as const) {
+    it(`${largura}x${altura}: a planta de ambientes abre na última ficha escolhida nesta obra`, async () => {
+      const { contexto, p, erros } = await abrir(desligado, largura, altura)
+      const servico = p.getByTestId('fvs-servico')
+      const naPlanta = async () => {
+        await naDisciplinaFvs(p, 'acabamentos')
+        await p.getByTestId('fvs-ambientes').locator('[data-testid=fvs-planta], .fv-trechos .fv-abrir').first().click()
+        await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
+      }
+      await naPlanta()
+      const opcoes: string[] = await servico.evaluate((e: HTMLSelectElement) => [...e.options].map((o) => o.value))
+      expect(opcoes.length).toBeGreaterThan(1)
+      // sem nada guardado: a primeira; escolhe a última da lista
+      expect(await servico.inputValue()).toBe(opcoes[0])
+      const outra = opcoes[opcoes.length - 1]
+      await servico.selectOption(outra)
+      await p.reload()
+      await noInicioFvs(p)
+      await naPlanta()
+      expect(await servico.inputValue()).toBe(outra)
+      expect(erros).toEqual([])
+      await contexto.close()
+    }, 120_000)
+  }
+
+  for (const [largura, altura] of [
+    [375, 812],
     [1024, 768],
   ] as const) {
     it(`${largura}x${altura}, desligado: a pendência aparece, sem botão e sem a tabela na sincronização`, async () => {

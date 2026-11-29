@@ -1,6 +1,15 @@
 # Módulo 5: Relatórios (diário de obra + relatórios avulsos)
 
+| Onde | O que está lá |
+|---|---|
+| No site oficial (ramo `site`, 23/11/2026) | Fora do menu (`foraDoMenu`); o código do diário de obra e dos relatórios avulsos está lá |
+| Na main e no app de testes (28/11/2026) | Continua fora do menu; mais o diário automático ("O que o app registrou hoje"), que abre no build com `VITE_TESTE_MODULOS_FORA_DO_MENU=1` e na bancada |
+| Parado / falta | Volta ao menu só na vez dele; teste em celular de verdade com envio ao servidor; quem registrou não aparece na tela; formulários sem rascunho |
+
+Próximo passo: o Nicolas conferir as decisões e dizer se a empresa tem modelo de RDO.
+
 Histórico e detalhe: docs/historico/5_relatorios.md
+Histórico movido em 29/11/2026 (status por data, o que foi feito, testes de dias passados): fim de `docs/historico/5_relatorios.md`, seção "Movido de docs/modulos/5_relatorios.md em 29/11/2026".
 
 ## Objetivo
 Pedido do Nicolas em 06/11/2026: "um módulo que na verdade são dois".
@@ -8,9 +17,7 @@ Pedido do Nicolas em 06/11/2026: "um módulo que na verdade são dois".
 - **Relatórios avulsos:** problemas na obra, limpeza e outros tipos, também marcados na planta.
 
 ## Status atual
-- **Na `main`** pelo PR #19 (06/11/2026). Migrações `20261106120000_relatorios.sql` e `20261107200000_relatorios_foto_marca.sql` aplicadas no Supabase.
 - **Fora do menu:** módulo beta, com `foraDoMenu: true` em `app/src/modulos.ts`, até a vez dele (regra do `CLAUDE.md`, 18/11/2026). O código fica.
-- Feito depois do PR #19 (detalhe no histórico): relato do dia, foto com ponto na planta, exemplos marcados e botão "Tirar os exemplos", sem exemplos na obra da Nova obra, voltar ao dia no mesmo ponto, limite de tipo e tamanho da foto, sem aviso de envio no modo sem conta.
 
 ## Diário automático (26/11/2026, pedido do Nicolas)
 Palavras dele: "fazer o relatório automático do dia... mais a informação que a pessoa escrever... foi realizada a verificação de tal ficha, tal ficha. Foi realizada a concretagem de tantos caminhões da laje e tal".
@@ -25,7 +32,6 @@ Palavras dele: "fazer o relatório automático do dia... mais a informação que
 - **Onde aparece:** o módulo continua fora do menu oficial (`foraDoMenu`). Abre no build que liga `VITE_TESTE_MODULOS_FORA_DO_MENU=1` (configuração do build do app de testes, do Professor) e na bancada.
 - **Bancada:** `/dev/relatorios.html?auto=1` semeia para hoje 3 pilares e 2 vigas verificados e uma concretagem com 2 caminhões.
 - **Testes:** `automatico.test.ts` (11 casos) e, em `relatorios_bancada.e2e.test.ts`, o dia em 375, 768 e 1024 (frases, refazer, fechar, depois do fechamento, folha, reabrir) e o dia vazio. A bancada dos Relatórios aceita `SO_FONTE_LARGA=1`.
-- **Rolagem em 375 px (26/11, noite):** com a fonte larga, o selo "Fechado · RDO nº N" entre os botões de dia empurrava o do dia seguinte 61 px para fora. O selo do meio agora encolhe e quebra em duas linhas. O teste diz qual elemento passa da borda.
 - **Não feito:** o efetivo, o clima e os serviços continuam à mão (o app não tem de onde tirar); a folha não lista os locais um a um; o bloco não entra na exportação da obra.
 
 ## Decisões que ainda valem (resumo; texto completo no histórico)

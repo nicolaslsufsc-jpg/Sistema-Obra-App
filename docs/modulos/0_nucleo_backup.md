@@ -1,5 +1,15 @@
 # Backup do Sistema Obra no PC
 
+| Onde | O que está lá |
+|---|---|
+| No site oficial (ramo `site`, 23/11/2026) | não se aplica: o backup roda no PC, da cópia fixa da `main` (`codigo\`); no ramo `site` estão só `backup_semanal.py` e `exportar_obra.py` de 23/11 |
+| Na main e no app de testes (28/11/2026) | `restaurar_backup.py` (ensaio de restauração no PC, 25/11); e-mail de login nas contas; tabelas fora da sincronização no backup (até `fvs_nomes_recinto`, 28/11); acesso por obra ao restaurar |
+| Parado / falta | restaurar de verdade num Supabase ainda não ensaiado; a cópia `codigo\` só se atualiza na mão; os 19 arquivos da EXE fora do servidor de testes |
+
+Próximo passo: ensaiar a restauração das contas no servidor de testes (passo 4 de "Restaurar de verdade").
+
+Histórico (ensaios de 25/11): docs/historico/0_nucleo_backup.md.
+
 Pedido do Nicolas (21/11/2026): "um backup do programa pode ser físico, pode se manter em algum lugar". Frente 01 · NUC-SINC.
 
 **Combinado:** toda segunda às 12:30 (confirmado pelo Nicolas em 21/11), numa pasta do PC dele, fora do repositório (`C:\Users\nicol\Nicolas\09_ESTAGIO\Backup Sistema Obra\`), com uma cópia no Google Drive dele (`C:\Users\nicol\Meu Drive\Backup Sistema Obra\`, a pasta que o Google Drive para computador espelha), mantendo os 8 últimos nas duas (dois meses).
@@ -58,7 +68,7 @@ $repo = "C:\Users\nicol\Nicolas\09_ESTAGIO\Backup Sistema Obra\codigo"; $destino
 
 - Segunda às 12:30 (confirmado). Se o PC estiver desligado nessa hora, roda assim que ligar (`StartWhenAvailable`).
 - Roda com o usuário do Windows logado, sem senha guardada no Agendador.
-- A cópia `codigo\` não se atualiza sozinha. Depois de um merge que mude o backup ou as migrações, atualizar (no checkout principal): `git fetch aberto` e depois `git -C "C:\Users\nicol\Nicolas\09_ESTAGIO\Backup Sistema Obra\codigo" checkout --detach aberto/main`. Sem isso a conferência usa migrações velhas e pode acusar diferença.
+- A cópia `codigo\` não se atualiza sozinha. Depois de um merge que mude o backup ou as migrações, atualizar (no checkout principal): `git fetch aberto` e depois `git -C "C:\Users\nicol\Nicolas\09_ESTAGIO\Backup Sistema Obra\codigo" checkout --detach aberto/main`. Sem isso a conferência usa migrações velhas e pode acusar diferença, e o backup semanal sai com a lista de tabelas velha (tabela nova fica de fora). Depois, se `app/package.json` mudou, rodar `npm ci` em `codigo\app`.
 - Registrada de novo com `--copia` em 21/11, depois do PR #59. Para trocar algo na tarefa: `Unregister-ScheduledTask -TaskName "Sistema Obra - backup semanal" -Confirm:$false` e o comando acima.
 - Ver se rodou: abrir `ULTIMO_BACKUP.txt` na pasta de destino, ou o Agendador de Tarefas > "Sistema Obra - backup semanal" > Último resultado (0 = deu certo, 2 = com aviso, 1 = não feito).
 - Rodar agora para testar: `Start-ScheduledTask -TaskName "Sistema Obra - backup semanal"`.
@@ -73,7 +83,7 @@ Serve para saber se o backup presta e para olhar os dados de um backup antigo. T
    ```
    py pipeline\restaurar_backup.py --backups "C:\Users\nicol\Nicolas\09_ESTAGIO\Backup Sistema Obra" --abrir
    ```
-   Ele pega o backup mais novo, cria uma base nova no Postgres portátil do PC, restaura todas as obras, confere e abre o app no navegador (`http://127.0.0.1:54360`). Leva uns 2 minutos (a primeira vez, mais, porque compila o app).
+   Ele pega o backup mais novo, cria uma base nova no Postgres portátil do PC, restaura todas as obras, confere e abre o app no navegador (`http://127.0.0.1:54360`). Restaurar e conferir leva menos de 1 minuto (24 a 28 s no ensaio de 29/11, backup de 309 MB); com `--abrir`, mais 1 a 2 minutos para compilar o app. Precisa de uns 600 MB livres em `restauracao\` (zip aberto, banco de ensaio e app), apagados a cada restauração.
 3. Ler o resultado: a primeira linha diz **RESTAUROU E CONFERIU** ou **RESTAUROU COM DIFERENÇA**. O mesmo texto fica em `Backup Sistema Obra\restauracao\RELATORIO_RESTAURACAO.txt`, com, por obra:
    - linhas de cada tabela: manifesto, arquivo de dados e banco restaurado têm de bater;
    - FVS e Concreto: quantos registros e a data do último de cada tabela;
@@ -85,6 +95,8 @@ Serve para saber se o backup presta e para olhar os dados de um backup antigo. T
 Outras opções: `--zip <arquivo>` (um backup específico); sem `--abrir`, só restaura e confere. Se o app não compilar porque falta instalar, rodar uma vez `npm install` dentro da pasta `app` da cópia `codigo`.
 
 Primeiro ensaio, 25/11/2026, com o backup de 23/11: restaurou e conferiu todas as obras (todas as linhas e arquivos, nenhum faltando) e o app abriu a obra piloto com a FVS (planta e marcações) e o Concreto (concretagens e laudos). O que faltou está em "Limites".
+
+Ensaio do zero, 29/11/2026, com o mesmo backup de 23/11 (o mais novo do PC) e o roteiro do Nicolas (`09_ESTAGIO\Roteiro - restaurar backup no PC.md`), sem servidor nenhum: restaurou e conferiu as 3 obras em 28 s. As migrações aplicaram, as linhas de todas as tabelas batem com o manifesto, os 156 arquivos registrados (fotos, plantas, laudos e as 24 assinaturas da entrega) estão no zip com o SHA-256 certo, e as cadeias `substitui_id` fecham (nenhuma correção sem a linha antiga, nenhum ciclo, nenhuma linha corrigida duas vezes; gatilhos religados). Achado: a segunda restauração na mesma pasta dava "Acesso negado" (pasta de planta vazia marcada somente leitura no Windows); corrigido no `restaurar_backup.py`, que agora também mostra as assinaturas (`distribuicao_eventos.assinatura_id`) entre os apontadores de arquivo.
 
 ## Restaurar de verdade (se o servidor se perder)
 
@@ -102,4 +114,3 @@ Primeiro ensaio, 25/11/2026, com o backup de 23/11: restaurou e conferiu todas a
 - O que foi marcado como apagado no app continua no backup (nada é apagado de fato no servidor).
 - Os achados do ensaio de 25/11 (contas sem e-mail; `projetos_pedidos_atualizacao`, `fvs_redesenhos`, `fvs_tratativas`, `projetos_formularios` e `recebimento_usos` fora do backup) foram corrigidos no mesmo dia, sem migração (ok do Nicolas: "blz pode os 3"). Valem do primeiro backup depois do merge em diante: os backups anteriores continuam sem essas coisas.
 - **Achado do ensaio com o servidor de testes (25/11, corrigido no mesmo dia):** com várias obras no mesmo backup, a conta é criada pela primeira obra restaurada e, nas seguintes, já existia; pela regra antiga ("conta que já existia não ganha acessos") ficava sem o acesso a elas. Agora cada `restaurar.sql` devolve a todas as pessoas o acesso que tinham **naquela obra**, como no backup, mesmo com a conta já existindo; o papel da conta não muda e nenhum acesso fora do backup é criado (ok do Professor, dentro do "pode corrigir o backup"). Vale para backups feitos depois do merge: num backup anterior, conferir os acessos de cada obra com `dados/acessos.json` depois de restaurar.
-- Ensaio contra o servidor de testes (25/11, só leitura, obras EXE, EXE-NO1 e EXE-NO2, restauradas numa base do PC): as 48 tabelas entraram e as 2 contas voltaram com o e-mail. Os 19 arquivos da EXE não estão no armazenamento do servidor de testes (a carga da EXE não subiu os arquivos), então o ensaio os aponta como faltando.

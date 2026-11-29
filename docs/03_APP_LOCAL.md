@@ -1,24 +1,16 @@
 # App local: um usuário, sem servidor
 
+| Onde | O que está lá |
+|---|---|
+| Hoje (main, app de testes e site) | o modo sem conta é a base do app: abre pelo pacote da obra (pasta `dados_obra/` ou `.zip`), salva e restaura pelo `.obra` |
+| Entrega no PC (pasta fora do repositório) | `montar_entrega.py` + `ABRIR_SISTEMA_OBRA.bat` |
+| Falta | acordo escrito com a empresa (risco alto); celular de verdade com o pacote; reatribuir a fila ao entrar com e-mail |
+
+O que era a entrega de 07/11 (o menu de cada dia, as migrações de 08/11 e a ordem de trabalho) está em [historico/03_app_local.md](historico/03_app_local.md).
+
 Decisão do Nicolas em 07/11/2026: parar o trabalho em paralelo por módulo e entregar **um app que ele baixa e usa no PC, sem login**, para apresentar aos chefes da empresa. O que já existe (módulos, tabelas, migrações, sincronização) fica; o servidor continua desenhado e pronto, mas não é usado na apresentação.
 
 Na noite de 07/11 ele fechou o escopo: o app abre **como se já estivesse logado na obra piloto** (sem "Nova obra"), com os módulos FVS, Concreto (rastreabilidade com duas canetas e mapa de concretagens), Relatórios/Diário (com exemplos) e IFC (importar o arquivo). O painel do Controle de Projetos ficou de fora desta rodada: o módulo Projetos continua como estava.
-
-## Resultado
-
-Uma pasta que, extraída no PC, abre com dois cliques em `ABRIR_SISTEMA_OBRA.bat` e mostra o menu da obra piloto com:
-
-1. **FVS**: planta única por pavimento (9 pavimentos), pilares e vigas desenhados, áreas de laje criadas na planta, fichas de pilar, viga, laje e ambientes, histórico do Construpoint de 05/11, cores cinza (pendente) / amarelo / azul / verde / vermelho, lista de reprovações.
-2. **Concreto**: concretagem, caminhões e CPs; no mapa, a caneta dos pilares e a caneta das vigas e laje; sem caminhão escolhido, o mapa de concretagens (uma cor por concretagem).
-3. **Relatórios**: diário (clima, relato do dia, mão de obra com função livre, equipamentos, serviços, materiais, ocorrências, fotos com o ponto de onde foram tiradas) e relatórios avulsos. Três dias de exemplo.
-4. **IFC**: "Importe aqui seu IFC", modelo 3D, busca e cortes.
-5. Projetos (como estava) e Documentos (em construção).
-
-**Desde 08/11/2026** (branch `app/fvs`) o menu mostra só FVS e Concreto: Relatórios, IFC, Projetos e Documentos ficaram fora, com o código guardado (`foraDoMenu` em `app/src/modulos.ts`). **Desde 09/11/2026** os Relatórios (Diário de obra) voltaram ao menu e o Documentos entrou (lista mestra do PBQP-H, só no modo sem conta); IFC e Projetos seguiram fora. O IFC voltou em 13/11/2026 e o Projetos em 14/11/2026, os dois com o selo "beta" (o Projetos, sem conta, ainda não importa a lista de pranchas). **Desde 18/11/2026** (pedido do Professor, pela regra do CLAUDE.md) IFC, Projetos e Relatórios (Diário) saíram de novo, com o código guardado; o teste de sincronização com dois aparelhos chega ao Diário pelo build de teste (núcleo). Ficam FVS, Concreto e Documentos. **Desde 20/11/2026** o Documentos só aparece no menu no modo sem conta (com conta ainda não há tabela no servidor; teste com cabo).
-
-Nada sai do PC. O que a pessoa registra fica no navegador; "Salvar arquivo" gera o `.obra`.
-
-Onde está: `(pasta da obra piloto, fora do repositório)\Sistema Obra obra piloto\` (programa + `dados_obra_FVS.zip`; fora do repositório, porque tem dados da empresa).
 
 ## App de um lado, dados da empresa do outro (decisão de 08/11/2026)
 
@@ -50,13 +42,6 @@ Sem a pasta e sem o .zip, o app pede o login por e-mail, como antes. O botão "U
 
 **Exemplos** (`app/src/relatorios/exemplos.ts`): semeados uma vez por obra, como registros baixados (fora da fila e do `.obra`), no pavimento com peças (Pilotis na obra piloto): três dias de diário, três relatórios, fotos desenhadas na hora com o ponto na planta e uma concretagem com três caminhões, áreas das duas canetas e a laje. Para refazer: apagar a chave `exemplos_relatorios:<obra>` da tabela `meta` do banco do navegador.
 
-## Migrações aplicadas no servidor em 08/11/2026
-
-Feitas nesta branch, testadas no Postgres local (`python supabase/testes/rodar_testes_windows.py`, 239 checagens) e **aplicadas no Supabase de São Paulo em 08/11/2026** (com o "Pode aplicar" do Nicolas, pelo SQL Editor; conferidas pela API em seguida):
-- `20261106130000_fvs_areas.sql` (áreas de laje, da FVS).
-- `20261107200000_relatorios_foto_marca.sql`: `rel_marcas.foto_id` (onde a foto foi tirada).
-- `20261107210000_concreto_caneta.sql`: `caminhao_areas.alvo` (`pilares` | `vigas_laje`).
-
 ## Gerar a entrega de novo
 
 1. `py pipeline/fvs/montar_entrega.py PASTA_FORA_DO_REPOSITORIO` (compila o app e a bancada, copia os arquivos de `pipeline/fvs/pc_empresa/`; recusa dado de obra).
@@ -79,13 +64,3 @@ Bancada no PC (sem montar nada): `python <scratch>/servir_cors.py "<Folha unica>
 - Fotos de exemplo são desenhos; fotos de verdade entram pelo botão "Tirar ou escolher foto".
 - Conferido no Chrome de verdade (Playwright) com o pacote em `localhost:8770`: o service worker registra e não há erro de console; o leitor de IFC abriu o EST do outra obra (12 MB) com a lista de permissões do app compilado. No navegador interno do Claude o service worker não registra (limitação do painel, não do pacote).
 
-## Ordem de trabalho (histórico)
-
-1. Base: juntar os PRs abertos na `main` (feito em 07/11: #22, #25, #24, #21, #23).
-2. Casca sem conta + Salvar/Restaurar (feito em 07/11, PR #26).
-3. Pacote da obra piloto + FVS no modo local (feito em 07/11 à noite).
-4. Rastreabilidade (Concreto) com as plantas da obra piloto, duas canetas e mapa de concretagens (feito).
-5. Diário de obra e Relatórios, com exemplos e ponto da foto (feito).
-6. IFC no menu (feito).
-7. Painel de Projetos (não feito).
-8. Pasta final, LEIA-ME, teste em 375 px e tablet (feito no Chrome do PC).

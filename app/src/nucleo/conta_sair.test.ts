@@ -1,4 +1,4 @@
-// Sair (bug de 22/11/2026, S23 com ~65 mil registros: o OK parecia não fazer nada).
+// Sair (bug de 22/11/2026, celular com dezenas de milhares de registros: o OK parecia não fazer nada).
 // Sem servidor: o login é um cliente falso.
 import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'

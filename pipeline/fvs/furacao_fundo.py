@@ -221,16 +221,27 @@ def alinhar_pranchas(pecas: list[dict], lidas: list[dict], manuais: dict | None 
         esperada = float(pr.get("escala") or ESCALA_PADRAO) / ESCALA_DA_FORMA
         res = al.manual(T, pr["pilares"], destino) if T else al.alinhar(pr["pilares"], destino, escala=esperada)
         d = res.como_dict()
-        if not res.ok and not T and "parecidas" not in (d.get("motivo") or ""):
+        if not res.ok and not T:
+            # os outros tons: vale o primeiro que encaixa; um em dúvida ("duas soluções parecidas") só se nenhum
+            # encaixar. Até 29/11 o primeiro em dúvida parava a busca: no Pilotis da obra piloto, o branco (falsos
+            # pilares, 5 de 609) vinha antes do cinza do SPDA, que encaixa, e duas das três pranchas ficavam fora.
+            achado, em_duvida = None, None
             for tom, pts in pr.get("outros") or []:
                 r2 = al.alinhar(pts, destino, escala=esperada)
                 d2 = r2.como_dict()
-                if r2.ok or "parecidas" in (d2.get("motivo") or ""):
-                    larg, alt, lim = pr["pagina"]
-                    pr = {**pr, "pilares": pts, "tom": tom,
-                          "janela": janela_dos_pilares(pts, larg, alt, pr["escala"] or ESCALA_PADRAO, lim)}
-                    res, d = r2, {**d2, "tom_do_pilar": tom}
+                if r2.ok:
+                    achado = (tom, pts, r2, d2)
                     break
+                if em_duvida is None and "parecidas" in (d2.get("motivo") or ""):
+                    em_duvida = (tom, pts, r2, d2)
+            if achado is None and "parecidas" not in (d.get("motivo") or ""):
+                achado = em_duvida
+            if achado:
+                tom, pts, r2, d2 = achado
+                larg, alt, lim = pr["pagina"]
+                pr = {**pr, "pilares": pts, "tom": tom,
+                      "janela": janela_dos_pilares(pts, larg, alt, pr["escala"] or ESCALA_PADRAO, lim)}
+                res, d = r2, {**d2, "tom_do_pilar": tom}
         linha = {"prancha": pr["nome"], "pilares": len(pr["pilares"]), "alinhamento": d}
         resumo.append(linha)
         if res.ok:

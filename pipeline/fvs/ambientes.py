@@ -24,7 +24,7 @@ prancha (ambientes_pdf.py), sem apartamento e sem esquadrias; "recorte": [x0, y0
 "espacos": "ESTACIONAMENTO" faz do espaço livre em volta do nome (sem área na prancha) um cômodo só ("EA-01").
 
 No pavimento.json (ver publicar_planta.py):
-  "ambientes": {"ifc": "...TORRESEMMO-R03.ifc", "andar": "3", "prancha": "...036.3PAVTOXXXX-R03.pdf", "escala": 200,
+  "ambientes": {"ifc": "...EXE.AR.EX.000.TORRE-R03.ifc", "andar": "3", "prancha": "...EXE.AR.EX.036-R03.pdf", "escala": 200,
                 "nomes": "nomes_dos_comodos.json", "esquadrias": true, "fichas_por_comodo": "fichas_por_comodo.json"}
 "fichas_por_comodo" (opcional, precisa dos "nomes") diz que ficha vale em que tipo de cômodo (ler_fichas_por_comodo):
 o ambiente ganha "sem_fichas" com as que não valem nele.

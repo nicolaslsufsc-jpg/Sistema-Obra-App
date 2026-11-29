@@ -119,3 +119,30 @@ No projeto antigo dos EUA só as 4 do núcleo chegaram a ser aplicadas (03/11); 
 - `modulos.ts` ganhou o módulo IFC. `vite.config.ts`: `.wasm` no cache do app e `'wasm-unsafe-eval'` na lista de permissões.
 - Entrega: `pipeline/fvs/pc_empresa/` virou o pacote do Sistema Obra (`ABRIR_SISTEMA_OBRA.bat`; o servidor entrega `/dados_obra/` aos dois sites).
 - Testes: `pacote_obra.test.ts`, `local.e2e.test.ts` (pasta de obra de teste gerada no teste).
+
+## Movido de docs/modulos/0_nucleo.md em 29/11/2026
+
+## Entregas (resumo)
+1. Esqueleto do monorepo (`app/`, `pipeline/`, `supabase/`): feito (03/11).
+2. Migração das tabelas do núcleo com RLS: feita e aplicada no Supabase (03/11). Nicolas é admin.
+3. Casca da PWA (login por e-mail, escolher obra, menu, offline, `storage.persist()`): feita (03/11), testada pelo Nicolas no PC e no celular.
+4. Biblioteca de sincronização (fila em Dexie, envio, baixa por cursor): feita (03/11).
+5. Export completo de uma obra (`pipeline/exportar_obra.py`): feito e testado contra o Supabase real (03/11).
+6. Cadastro das obras: obra TESTE aplicada (03/11); obra piloto com SQL pronto, aguardando decisão.
+7. Publicação no Cloudflare Pages: publicado em 17/11/2026 (`https://sistema-obra-1po.pages.dev`, ramo `site` do repositório `Sistema-Obra` desde 18/11). Falta: esconder `NOMES_PROIBIDOS` (Encrypt), ligar o Access e testar no celular.
+8. Plantas pelo servidor, sem .zip (18/11/2026): com login, o menu da obra baixa sozinho as plantas vigentes que faltam no aparelho, conferidas pelo SHA-256.
+
+### Do bloco "Migrações aplicadas no Supabase"
+No projeto antigo dos EUA só as 4 do núcleo chegaram a ser aplicadas (03/11); as do Concreto e do Projetos nunca entraram lá.
+
+## Status
+**Rumo desde 07/11/2026: app de um usuário sem conta, uma sessão, uma branch `app/local` (`docs/03_APP_LOCAL.md`).** Parte 1 (base: PRs #21 a #25 na `main`) e parte 2 (casca sem conta, arquivo `.obra`, pasta de salvamento automático) feitas em 07/11; a parte 3 (pacote da obra piloto + FVS no modo local) é a próxima.
+
+Entregas 1 a 5 prontas. Casca pronta para os módulos entrarem em paralelo (registro `app/src/modulos.ts`, 04/11). Servidor em São Paulo (04/11) com as migrações do núcleo, Concreto, Projetos e FVS e a obra TESTE; login por código configurado (e-mail pelo Gmail do Nicolas); todas as migrações da `main` aplicadas (Relatórios em 07/11); falta o Nicolas testar a sincronização e a exportação. Rodada de segurança e velocidade em 07/11 (lista de permissões do navegador, link seguro, sincronização em paralelo, Projetos sob demanda). App testado aqui contra o PostgREST 13.0.7 (o mesmo programa que o Supabase usa) e no Chromium, e pelo Nicolas no PC e no celular contra o Supabase real (login, obra TESTE). Instalação e uso sem internet no celular dependem da publicação (entrega 7).
+
+## Próximo passo
+0. Parte 3 do app local: pacote da obra piloto e FVS no modo sem conta (`docs/03_APP_LOCAL.md`).
+1. Nicolas: entrar no app (PC e celular), abrir a TESTE e rodar `exportar_obra.py TESTE` contra o servidor novo. Entrar de novo também no `importar_lista.py` (apagar `%LOCALAPPDATA%\SistemaObra\sessao_supabase.json`), porque a sessão guardada era do servidor antigo.
+2. Nicolas: pausar o projeto antigo `wtptoyvyypaeotxiqupy` (Project Settings > General > Pause) e apagar uma semana depois.
+3. Entrega 7: Nicolas cria a conta no Cloudflare Pages e segue `app/README.md`, "Publicar". Depois, teste no celular.
+4. Atender os pedidos dos módulos que chegarem (tabela abaixo).

@@ -106,6 +106,43 @@ class TestPilaresDaPrancha(unittest.TestCase):
         self.assertIsNotNone(ok[0]["janela"])
 
 
+    def test_tom_que_encaixa_ganha_do_tom_em_duvida(self):
+        """29/11: no Pilotis, o branco (falsos pilares) dava "duas soluções parecidas" antes do cinza do SPDA, que
+        encaixa; a busca parava no branco e a prancha ficava fora do fundo. Vale o tom que encaixa (obra EXE)."""
+        from unittest import mock
+
+        from alinhamento import alinhar as al
+
+        branco, cinza = [al.Ponto(1, 1)], [al.Ponto(2, 2)]
+
+        class Res:
+            def __init__(self, ok, motivo):
+                self.ok, self.motivo = ok, motivo
+                self.transformacao = {"matriz": [1.5, 0, 0, 1.5], "t": [0, 0]} if ok else None
+
+            def como_dict(self):
+                return {"ok": self.ok, "motivo": self.motivo, "transformacao": self.transformacao}
+
+        def alinhar(pts, destino, escala=None):
+            if pts is cinza:
+                return Res(True, None)
+            if pts is branco:
+                return Res(False, "duas soluções parecidas (5 e 5 pontos)")
+            return Res(False, "poucos pontos em comum (0; mínimo 4)")
+
+        lida = {"nome": "EXE.SP.EX.006.TERREOXABF-R02", "pilares": [], "escala": 100, "pagina": (1200, 900, None),
+                "outros": [(1.0, branco), (0.39, cinza)]}
+        with mock.patch.object(al, "alinhar", alinhar), mock.patch.object(furacao_fundo, "janela_dos_pilares", lambda *a: (0, 0, 1, 1)):
+            ok, resumo = furacao_fundo.alinhar_pranchas(pecas_da_forma(), [lida])
+            self.assertEqual(len(ok), 1, resumo)
+            self.assertEqual(resumo[0]["alinhamento"]["tom_do_pilar"], 0.39)
+            # sem tom que encaixe, o em dúvida continua valendo (vai para o desempate, como antes)
+            lida2 = {**lida, "outros": [(1.0, branco)]}
+            ok, resumo = furacao_fundo.alinhar_pranchas(pecas_da_forma(), [lida2])
+            self.assertEqual(ok, [])
+            self.assertEqual(resumo[0]["alinhamento"]["tom_do_pilar"], 1.0)
+
+
 class TestDesempate(unittest.TestCase):
     def test_orientacao_sem_a_escala(self):
         self.assertEqual(furacao_fundo.orientacao({"matriz": [1.5, 0, 0, 1.5], "t": [0, 0]}), ((1.0, 0.0), (0.0, 1.0)))

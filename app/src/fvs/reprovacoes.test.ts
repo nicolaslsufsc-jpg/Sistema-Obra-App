@@ -243,7 +243,7 @@ describe('caminho até a peça', () => {
 
   it('trecho escrito no local do sistema oficial', () => {
     expect(trechoDoLocal('Mezanino \\ Trecho 2 \\ Pilares \\ P100')).toBe('Trecho 2')
-    expect(trechoDoLocal('Torre \\ 2° Pavimento \\ Residencial D - Pilares \\ P100')).toBeNull()
+    expect(trechoDoLocal('Torre \\ 2° Pavimento \\ Bloco B - Pilares \\ P100')).toBeNull()
     expect(trechoDoLocal(null)).toBeNull()
   })
 

@@ -128,3 +128,11 @@ O núcleo passou a guardar o `origem` do `indice.json` na meta do pacote (`pacot
 
 ## Pendência achada em 16/11/2026 (Professor)
 - **Primeiro toque no mapa da obra se perde (celular simulado, 375 px).** Logo depois de abrir "Na planta", o primeiro toque numa peça não abre nada e o segundo abre. Mouse funciona. Não é a animação de zoom (esperar o mapa parar não resolve). Falta confirmar num celular de verdade. O teste `relatorios_bancada.e2e.test.ts` toca de novo uma vez até isso ser resolvido.
+
+## Movido de docs/modulos/5_relatorios.md em 29/11/2026
+
+Texto tirado do arquivo do módulo na limpeza de 29/11/2026, sem mudança, na ordem original.
+
+- **Na `main`** pelo PR #19 (06/11/2026). Migrações `20261106120000_relatorios.sql` e `20261107200000_relatorios_foto_marca.sql` aplicadas no Supabase.
+- Feito depois do PR #19 (detalhe no histórico): relato do dia, foto com ponto na planta, exemplos marcados e botão "Tirar os exemplos", sem exemplos na obra da Nova obra, voltar ao dia no mesmo ponto, limite de tipo e tamanho da foto, sem aviso de envio no modo sem conta.
+- **Rolagem em 375 px (26/11, noite):** com a fonte larga, o selo "Fechado · RDO nº N" entre os botões de dia empurrava o do dia seguinte 61 px para fora. O selo do meio agora encolhe e quebra em duas linhas. O teste diz qual elemento passa da borda.

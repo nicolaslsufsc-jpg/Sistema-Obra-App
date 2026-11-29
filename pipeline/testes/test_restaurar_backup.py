@@ -50,6 +50,23 @@ class TestFiltros(unittest.TestCase):
             with self.assertRaises(rb.PedidoInvalido):
                 rb.montar_select("obras", pedido, [])
 
+    def test_apaga_restauracao_anterior_com_pasta_somente_leitura(self):
+        # Ensaio de 29/11: no Windows, uma pasta de planta marcada "somente leitura" travava a
+        # segunda restauração na mesma pasta com "Acesso negado".
+        import os
+        import stat
+        with tempfile.TemporaryDirectory() as t:
+            raiz = pathlib.Path(t) / "zip"
+            planta = raiz / "obra" / "arquivos" / "fvs" / "plantas" / "p1"
+            planta.mkdir(parents=True)
+            arquivo = planta.parent / "manifest.json"
+            arquivo.write_text("{}", encoding="utf-8")
+            os.chmod(arquivo, stat.S_IREAD)
+            if os.name == "nt":  # no Windows, pasta vazia somente leitura (como a do ensaio)
+                os.chmod(planta, stat.S_IREAD)
+            rb.apagar_pasta(raiz)
+            self.assertFalse(raiz.exists())
+
     def test_token_falso_volta_com_a_pessoa(self):
         carga = rb.carga_do_token("Bearer " + rb.token_falso(PESSOA, "a@local.test"))
         self.assertEqual((carga["sub"], carga["role"]), (PESSOA, "authenticated"))

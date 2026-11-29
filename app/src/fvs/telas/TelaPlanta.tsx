@@ -30,6 +30,7 @@ import { ehDaLigacao, maisLigados, pecasNasAreas, temLigacaoEntrePecas, textoDas
 import { ehDoConcreto } from '../rastreio'
 import { dia, mb, quando } from '../formato'
 import { casaComodo, textoDoComodo } from '../busca'
+import { fichaLembrada, lembrarFicha } from '../ficha_lembrada'
 import {
   avisoDoCEletrico,
   ehFuroDeLaje,
@@ -129,7 +130,7 @@ import { CampoTratativa } from './CampoTratativa'
 import { eventoDaTratativa, repetiuNoLocal, responsaveisDaObra, tratativaDaRodada } from '../tratativas'
 import { pecasDoMesmoDesenho } from '../mesmo_desenho'
 import { avisoDeRevisaoNova, chaveDoRedesenho, comRedesenhos, TIPOS_REDESENHAVEIS } from '../redesenhos'
-import { comNomesDeRecinto, ehRecinto, faltaONome, limparNome, NOME_DO_RECINTO_MAX, textoDeQuemNomeou } from '../nomes_recinto'
+import { chaveDoNome, comNomesDeRecinto, ehCodigoDeRecinto, ehRecinto, faltaONome, limparNome, NOME_DO_RECINTO_MAX, textoDeQuemNomeou } from '../nomes_recinto'
 import { NOMES_RECINTO_LIGADO } from '../tabelas'
 import { ARRASTE_MINIMO_PX, pecasNoRetangulo, retanguloEntre } from '../selecao'
 import { ambientesCalculados, chaveDaEscolhaDoPonto, disciplinaDePontos, escolhaLembradaDoPonto, fichaDosPontos, fichasDoPonto, lembrarEscolhaDoPonto, nomeDoFiltroDePontos, nomeDoPonto, opcoesDoFiltroDePontos, PONTOS_PARA_JUNTAR, pontoTocado, pontosNoFiltro, pontosPorQuadrado, zoomDosPontos, type FiltroDePontos } from '../pontos'
@@ -301,7 +302,11 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
   const { sel, abrirPainel, fecharPainel, zoom, abrirZoom, fecharZoom, abrirSobre, fecharSobre, sair } = usarCamadas(pecaInicial)
   // a peça do painel fica guardada: reabrir o Chrome volta nela (onde_estava.ts)
   useEffect(() => lembrarPainel(obra.id, sel), [obra.id, sel])
-  const [codigoFicha, setCodigoFicha] = useState<Record<string, string>>((): Record<string, string> => (servicoInicial ? { A: servicoInicial } : {}))
+  // nos ambientes, abre na ficha escolhida da última vez nesta obra (ficha_lembrada.ts); sem ela, na primeira
+  const [codigoFicha, setCodigoFicha] = useState<Record<string, string>>((): Record<string, string> => {
+    const a = servicoInicial ?? fichaLembrada(obra.id)
+    return a ? { A: a } : {}
+  })
   /** Aba Esquadrias: o item de vão ou esquadria da ficha do serviço que as esquadrias marcam. */
   const [itemDaEsquadria, setItemDaEsquadria] = useState<{ n: number; titulo: string } | null>(null)
   const [pincel, setPincel] = useState<{ etapa: string; resultado: 'C' | 'NA' } | null>(null)
@@ -523,6 +528,11 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
     const fs = fichasPara(t, dados.fichas)
     if (t !== 'A') return fs
     return fichasDaGrade ? fs.filter((f) => fichasDaGrade.includes(f.codigo)) : fs.filter((f) => !fichaDeGradeGuardada(f.codigo))
+  }
+  // trocar a ficha; na planta de ambientes (não na grade de escavação ou baldrame), o aparelho lembra
+  const trocarFicha = (t: string, codigo: string) => {
+    setCodigoFicha({ ...codigoFicha, [t]: codigo })
+    if (t === 'A' && !fichasDaGrade) lembrarFicha(obra.id, codigo)
   }
   const fichaDoTipo = new Map<string, Ficha | undefined>()
   const fichaDe = (t: string): Ficha | undefined => {
@@ -939,8 +949,17 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
   /** O último estilo de cada polígono: mudar o estilo redesenha a planta, e o toque muda só uma peça. */
   const estilos = useRef(new WeakMap<L.Path, string>())
 
+  /**
+   * A vista do mapa quando ele foi desmontado. O mapa se refaz quando o manifest muda sem trocar de planta
+   * (nome de recinto dado, redesenho: rodada 13 do testador, 28/11): com o mesmo pacote, volta para onde
+   * a pessoa estava, em vez de enquadrar a folha inteira e tirar o local da tela.
+   */
+  const vistaAnterior = useRef<{ pacote: PacoteAberto; centro: L.LatLng; zoom: number } | null>(null)
+
   useEffect(() => {
     if (!manifest || !pacote || !divMapa.current || mapa.current) return
+    const voltarA = vistaAnterior.current?.pacote === pacote ? vistaAnterior.current : null
+    vistaAnterior.current = null
     const m = L.map(divMapa.current, {
       crs: L.CRS.Simple,
       // folha grande (milhares de pontos) em 375 px precisa de menos que -4 para caber inteira
@@ -1122,13 +1141,14 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
     const quadro = requestAnimationFrame(() => {
       m.invalidateSize()
       enquadrarNoTopo(m, enquadro, limitesDoMapa)
-      irAoAlvo()
+      if (voltarA) m.setView(voltarA.centro, voltarA.zoom, { animate: false })
+      else irAoAlvo()
       mostrarNomes()
       verFurosPerto()
     })
     // Tela mudou de tamanho (girou o aparelho, por exemplo): enquanto a pessoa não mexeu na
     // planta, ela continua enquadrada inteira; depois disso, fica onde a pessoa deixou.
-    let mexeu = !!pecaAlvo
+    let mexeu = !!pecaAlvo || !!voltarA
     const marcarMexeu = () => {
       mexeu = true
     }
@@ -1147,6 +1167,7 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
       window.removeEventListener('resize', aoRedimensionar)
       // o fim da animação de zoom vem num relógio do Leaflet, 250 ms depois: saindo antes, ele acharia o mapa já removido
       ;(m as unknown as { _animatingZoom: boolean })._animatingZoom = false
+      vistaAnterior.current = { pacote, centro: m.getCenter(), zoom: m.getZoom() }
       m.remove()
       mapa.current = null
       rendRef.current = null
@@ -1656,6 +1677,13 @@ O redesenho fica guardado no histórico.`)) return
       nome: e.comodo ?? e.nome,
       feito: n ? textoDeQuemNomeou(n, (u) => quemMarcou({ usuario_id: u }, dados, usuario.id), quando) : undefined,
       doPrograma: n ? (e.nome_do_programa ?? undefined) : undefined,
+      repetido: (nome: string) => {
+        const k = chaveDoNome(nome)
+        for (const [outro, o] of Object.entries(manifest?.elementos ?? {})) {
+          if (outro !== id && o.tipo === 'A' && !o.grade && chaveDoNome(o.comodo ?? o.nome) === k) return o.nome
+        }
+        return undefined
+      },
       aoSalvar: (nome: string) =>
         executar(async () => {
           await darNomeAoRecinto(c, { elementoId: id, nome, atual: n })
@@ -2700,7 +2728,9 @@ O nome dado fica guardado no histórico.`)) return
     if (!q) return
     // nome de área de laje tem espaço ("Laje 2")
     // ambiente com nome de cômodo: "Living - Apto 303" (da lista) ou "living 303"
-    const achado = elementos.find(([, e]) => e.nome.toUpperCase().replace(/\s+/g, '') === q) ?? elementos.find(([, e]) => casaComodo(e, texto) === 2) ?? elementos.find(([, e]) => casaComodo(e, texto) === 1)
+    // da lista: "RC-02 · Escada 2 - Área comum" leva ao recinto daquele código
+    const codigo = /^(RC-\d+)\s*·/i.exec(texto.trim())?.[1]?.toUpperCase()
+    const achado = (codigo ? elementos.find(([, e]) => e.nome.toUpperCase() === codigo) : undefined) ?? elementos.find(([, e]) => e.nome.toUpperCase().replace(/\s+/g, '') === q) ?? elementos.find(([, e]) => casaComodo(e, texto) === 2) ?? elementos.find(([, e]) => casaComodo(e, texto) === 1)
     if (!achado) {
       // "303" ou "Apto 303": leva ao apartamento inteiro
       const chave = semAcento(texto)
@@ -2768,7 +2798,8 @@ O nome dado fica guardado no histórico.`)) return
         ))}
         {elementos.map(([id, e]) => {
           const t = textoDoComodo(e)
-          return t ? <option value={t} key={`c:${id}`} /> : null
+          // recinto (RC-nn): o código vai junto, para distinguir dois com o mesmo nome (rodada 13)
+          return t ? <option value={ehCodigoDeRecinto(e.nome) ? `${e.nome} · ${t}` : t} key={`c:${id}`} /> : null
         })}
       </datalist>
     ),
@@ -2962,7 +2993,7 @@ O nome dado fica guardado no histórico.`)) return
             aria-label="Ficha"
             data-testid="fvs-servico"
             value={fichaTipo?.codigo}
-            onChange={(ev) => setCodigoFicha({ ...codigoFicha, [tipoDaFicha(tipo)]: (ev.target as HTMLSelectElement).value })}
+            onChange={(ev) => trocarFicha(tipoDaFicha(tipo), (ev.target as HTMLSelectElement).value)}
           >
             {fichasTipo.map((f) => (
               <option value={f.codigo} key={f.codigo}>
@@ -3750,7 +3781,7 @@ O nome dado fica guardado no histórico.`)) return
           abertas={abertasDe(sel)}
           abertaInicial={sel === pecaInicial ? (fichaCampoInicial ?? (itemInicial ? SO_NO_APP : undefined)) : undefined}
           itemInicial={sel === pecaInicial ? itemInicial : undefined}
-          aoTrocarFicha={(cod) => setCodigoFicha({ ...codigoFicha, [pecaSel.tipo]: cod })}
+          aoTrocarFicha={(cod) => trocarFicha(pecaSel.tipo, cod)}
           etapa={etapaAtiva}
           irmaos={irmaos.length <= MAX_ATALHOS ? irmaos : []}
           // cômodo em que a ficha não vale: as esquadrias dele também não se marcam nela (25/11)
@@ -3815,6 +3846,8 @@ interface RecintoNoPainel {
   doPrograma?: string
   /** só com a função ligada */
   aoSalvar?: (nome: string) => void
+  /** outro recinto do pavimento já tem esse nome: o código dele ("RC-02"), para o aviso antes de salvar */
+  repetido?: (nome: string) => string | undefined
   aoVoltar?: () => void
 }
 
@@ -4760,9 +4793,23 @@ function Painel(p: PropsPainel) {
 function NomeDoRecinto({ r, pode }: { r: RecintoNoPainel; pode: boolean }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState('')
+  const campo = useRef<HTMLInputElement>(null)
+  // o cursor vai para o campo toda vez que abre (o autofocus do navegador só valia na primeira: rodada 13)
+  useEffect(() => {
+    if (editando) campo.current?.focus()
+  }, [editando])
   const limpo = limparNome(texto)
   const podeEditar = pode && !!r.aoSalvar
   if (!r.falta && !r.feito && !podeEditar) return null
+  // avisos curtos do campo (rodada 13): por que não salva, o limite e o nome repetido no pavimento
+  const igual = limpo && limpo !== r.nome ? r.repetido?.(limpo) : undefined
+  const aviso = !limpo
+    ? 'Escreva o nome para salvar.'
+    : texto.length >= NOME_DO_RECINTO_MAX
+      ? `Chegou ao limite de ${NOME_DO_RECINTO_MAX} letras.`
+      : igual
+        ? `Já existe um recinto com esse nome neste pavimento (${igual}). Pode salvar assim mesmo.`
+        : null
   const salvar = () => {
     if (!limpo || !r.aoSalvar) return
     setEditando(false)
@@ -4796,10 +4843,15 @@ function NomeDoRecinto({ r, pode }: { r: RecintoNoPainel; pode: boolean }) {
                 data-testid="fvs-recinto-campo"
                 value={texto}
                 maxLength={NOME_DO_RECINTO_MAX}
-                autoFocus
+                ref={campo}
                 onInput={(ev) => setTexto((ev.target as HTMLInputElement).value)}
               />
             </label>
+            {aviso && (
+              <p class={igual ? 'aviso' : 'discreto'} data-testid="fvs-recinto-aviso" aria-live="polite">
+                {aviso}
+              </p>
+            )}
             <div class="fv-nc-acoes">
               <button type="submit" data-testid="fvs-recinto-salvar" disabled={!limpo}>
                 Salvar

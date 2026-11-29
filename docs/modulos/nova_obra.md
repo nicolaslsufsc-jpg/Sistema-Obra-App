@@ -1,5 +1,13 @@
 # Nova obra: montar uma obra sem o Nicolas
 
+| Onde | O que está lá |
+|---|---|
+| No site oficial (ramo `site`, 23/11/2026) | assistente em 5 passos (Obra, Pavimentos, Plantas, Fichas, Salvar `.zip`), aberto por `/nova_obra.html` |
+| Na main e no app de testes (28/11/2026) | 6 passos, com Pessoas e "Publicar no servidor"; "Como conferir" por ficha; página "Como conferir" na versão PC; botão "Nova obra" para o administrador na tela de obras |
+| Parado / falta | publicar contra servidor de verdade (falta conta de teste); telas da FVS seguirem a unidade (ideia 14); etapas 4 e 5; Android de verdade |
+
+Próximo passo: com a conta de teste liberada, o ponta a ponta no servidor de testes (pendência 8).
+
 Objetivo: outra pessoa (engenheiro, estagiário, técnico de outra obra ou de outra empresa) monta o pacote de uma obra nova sozinha, sem Python, sem AutoCAD e sem JSON feito à mão.
 
 Fora desta proposta: o módulo Projetos (revisões) e a integração com o Construpoint (vai virar um "galho" removível, em outro chat).
@@ -12,27 +20,20 @@ Histórico e detalhe: docs/historico/nova_obra.md (como era antes, as opções A
 
 Assistente "Nova obra" dentro do próprio app (opção B): página `app/nova_obra.html`, código em `app/src/nova_obra/`. Em 6 passos (Obra, Pavimentos, Plantas, Fichas, Pessoas, Salvar) a pessoa cadastra a obra, sobe os PDFs de forma, o app lê as peças no navegador, a pessoa confere e corrige, e no fim a obra é publicada no servidor (administrador, com internet) ou sai um `.zip` no formato de sempre, que abre no app de campo pelo "Abrir pacote da obra (.zip)". Rascunho, PDFs e perfis ficam no aparelho (IndexedDB) até publicar.
 
-## Status atual
+## Como funciona hoje
 
-- Etapas 0 a 3 feitas em 09/11/2026 (registro de 09/11: branch `claude/app-nova-obra-dc37ae`, só commits locais; o código de `app/src/nova_obra/` está nesta árvore).
-  - **0:** Obra Exemplo 2, de uma "projetista B" inventada (`app/testes/obra_exemplo2.ts`).
-  - **1:** cadastro pela tela: obra, pavimentos, fichas com colar do Excel, etapa da concretagem, salvar `.zip`.
-  - **2:** planta do PDF (pdf.js, janela, escala, tiles WebP) e peças à mão (tocar no nome ou desenhar).
-  - **3:** leitura automática (`desenho.ts`, `leitor.ts`, `perfis.ts`), perfil da projetista ensinado com 2 toques, conferência (sem contorno, repetido, sem seção, não lido).
-- Ajustes do Revisor e do Testador de 09/11: limites do PDF (`limites.ts`), avisos ao salvar, dica de nomes pequenos, alvos de 44 px.
-- Opção B aprovada pelo Professor em 09/11, com o Nicolas fora; falta a confirmação do Nicolas. A página ainda não está no menu: abre por `/nova_obra.html`.
-- **23/11/2026, publicar no servidor e quem tem acesso** (branch `nova-obra/servidor`, saída da `main` f8bb9a8, commit local):
+- **Publicar no servidor e quem tem acesso** (passos 5 e 6):
   - passo 5 **Pessoas**: nome, e-mail (pode ficar vazio) e papel (gestor, campo, leitura); o salvar confere nome, e-mail válido e repetido;
   - no passo 6, **Publicar no servidor** (`publicar.ts`, `servidor.ts`): confere login e administrador, recusa código que já existe no servidor, cria a linha em `obras`, põe pavimentos, peças, setores, arquivos da planta (manifest e pacote pelo armazenamento), plantas e fichas na fila do núcleo, manda até esvaziar e chama `convidar` para cada pessoa (com conta: acesso na hora; sem conta: quando entrar com aquele e-mail; sem e-mail: convite esperando);
   - recomeça de onde parou (o rascunho guarda `publicacao`): não cria outra obra nem repete linha nem convite;
   - sem migração e sem mudar o núcleo: as linhas são as mesmas do `.zip` (`linhasDoCadastro`).
   - **Não testado ainda contra um servidor de verdade** (só com servidor falso nos testes e a tela sem login): falta conta de teste no servidor de testes (ver pendências).
-- **25/11/2026, ideia 14: unidade de conferência por ficha** (branch `nova-obra/unidade-conferencia`, saída de `origin/trabalho` 299664c, commit local):
+- **Unidade de conferência por ficha** (passo 4, ideia 14):
   - no passo 4 **Fichas**, cada ficha ganha "Como conferir": por peça, parede, ambiente, trecho, área ou pavimento. Padrão: peça para pilar/viga/laje, ambiente para A, parede para M (tipo M "Parede" entrou no "Vale para"); parede e ambiente acertam o "Vale para" sozinhos; combinação sem sentido segura o salvar;
   - vai no `.zip` como `config_fvs.json` (`unidades: [{id, ficha, unidade, desde}]`) e, na publicação, vira linha em `fvs_regras` pelo mesmo `linhasDoCadastro`. Sem migração e sem mexer no núcleo (o gatilho de `fvs_regras` só confere prazos e ligações);
   - leitura em `app/src/fvs/regras.ts` (só acréscimo): `unidadeDe(regras, ficha, dia)` e `historicoDeUnidades`. Trocar no meio da obra = entrada nova com `desde` novo; nada é apagado, os registros continuam no local;
   - **as telas da FVS ainda não obedecem**: marcar o grupo inteiro (trecho, área, pavimento) com `marcarLote` e o aviso "conferido por <unidade> até <data>" ficam com os chats FVS-2 e FVS-3 (desenho na nota `14_NOVA-OBRA_ideia14_unidade_de_conferencia.md` do Professor).
-- **25/11/2026, trocar a unidade numa obra já publicada** (pendência 11, parte final; branch `nova-obra/trocar-unidade`, saída de `origin/trabalho` 4544df3, commit local):
+- **Trocar a unidade numa obra já publicada** (versão PC):
   - página **Como conferir** na versão PC (barra lateral, "Escritório"), só para o administrador da obra; no celular e no tablet não aparece;
   - lista as fichas (código, maior revisão) com o que vale hoje, a troca marcada para depois e o histórico; "Trocar" escolhe a unidade e a data ("a partir de", hoje ou depois);
   - grava uma versão nova de `fvs_regras` pela fila do núcleo (`registrar`, funciona sem internet): copia tudo da versão que vale (prazos, ligações, residenciais e o resto) e acrescenta a entrada em `unidades`; a anterior fica como histórico, nada é apagado;
@@ -48,6 +49,7 @@ Assistente "Nova obra" dentro do próprio app (opção B): página `app/nova_obr
 - Ver os PDFs da Obra Exemplo 2: `OBRA2_SAIDA=<pasta fora do repo> npx vitest run testes/obra_exemplo2.test.ts`.
 - Medida de tempo e memória: `SO_MEDIR=1 ... npx vitest run testes/nova_obra_medida.e2e.test.ts` (em 09/11: 3,9 a 4,6 s e 180 a 205 MB, PC freado, não tablet).
 - Gabarito da obra piloto: fora do repositório, na pasta "Nova obra" ao lado dos pacotes da obra piloto no PC do Nicolas (com LEIA-ME). Com o perfil da piloto, as peças de todas as pranchas (uns milhares) saem iguais às do Python (conferido).
+- Também: `src/nova_obra/unidade.test.ts`, `src/nova_obra/trocar_unidade.test.ts`, `testes/nova_obra_unidades.e2e.test.ts` e `testes/nova_obra_publicar.test.ts` (este só no CI).
 
 ## Decisões que ainda valem
 

@@ -1,6 +1,6 @@
-# Arquitetura (dono: sessão Núcleo)
+# Arquitetura
 
-Versão 1, 03/11/2026. Decisões tomadas com o Nicolas em 03/11.
+Versão 1, 03/11/2026. Decisões tomadas com o Nicolas em 03/11. Este arquivo só muda pelo Professor (regra no `CLAUDE.md`).
 
 ## Visão
 App único de obra com módulos: FVS, Projetos (revisões e cópias), Concreto, Documentos.
@@ -10,9 +10,9 @@ Por isso tudo é por obra (`obra_id`) desde o início.
 
 ## Peças
 - **Estação no PC:** scripts Python (`pipeline/`). Lê as pranchas (PDF exportado do AutoCAD/Eberick), registra revisão, gera planta clicável e detalhes, publica no servidor. Só precisa estar ligado quando chega revisão nova.
-- **Servidor:** Supabase na nuvem (Postgres, arquivos, login). Projeto `zktsuwxgvvyufuihkndj`, região São Paulo (desde 04/11/2026; o primeiro, `wtptoyvyypaeotxiqupy`, ficava nos EUA e foi desativado). Começa no plano gratuito; vai para o Pro (US$ 25/mês) quando passar do limite ou quando a pausa por inatividade de 7 dias atrapalhar.
-- **App:** PWA instalada no Chrome (Android/DeX) e no PC. Vite + TypeScript + Preact + Leaflet. Banco local Dexie (IndexedDB). `navigator.storage.persist()` na instalação. Hospedagem prevista: Cloudflare Pages.
-- **Código:** este repositório (monorepo `app/`, `pipeline/`, `supabase/`). Uma branch por módulo, tudo por PR.
+- **Servidor:** Supabase na nuvem (Postgres, arquivos, login). Projeto `zktsuwxgvvyufuihkndj`, região São Paulo (desde 04/11/2026; o primeiro, `wtptoyvyypaeotxiqupy`, ficava nos EUA e foi desativado). O servidor oficial começa no plano gratuito; vai para o Pro (US$ 25/mês) quando passar do limite ou quando a pausa por inatividade de 7 dias atrapalhar. O app de testes usa um servidor Supabase próprio (`tbscnqazrveiaoqgpgxs`), separado do oficial.
+- **App:** PWA instalada no Chrome (Android/DeX) e no PC. Vite + TypeScript + Preact + Leaflet. Banco local Dexie (IndexedDB). `navigator.storage.persist()` na instalação. Hospedagem: Cloudflare Pages (o site oficial publica o ramo `site`; o app de testes, o ramo `trabalho`).
+- **Código:** este repositório (monorepo `app/`, `pipeline/`, `supabase/`). Tudo por PR; branches, repositórios e quem junta: `CLAUDE.md`.
 
 ## Login
 - Código numérico por e-mail, digitado no próprio app (decisão de 03/11). Hoje são 8 dígitos (configuração do Supabase, confirmada pelo Nicolas em 03/11); o app aceita de 6 a 10. O link mágico foi descartado porque no Android abre no Chrome e não no app instalado.

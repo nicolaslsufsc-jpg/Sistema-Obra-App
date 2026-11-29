@@ -4,6 +4,17 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
+## 29/11/2026: nome do recinto, achados da rodada 13 do testador (pedido do Professor)
+
+- Branch `fvs/recinto-r13-29-11`, saída da `trabalho` (f54cb82). Sem migração.
+- Nome de 120 letras: o botão do recinto na lista quebra linha (a lista rolava de lado).
+- 375 px: o seletor de ficha do painel fica na largura da tela (tinha 554 px com a ficha do SPDA); o cabeçalho do painel passa a informação para a linha de baixo quando o nome é comprido.
+- "Trocar nome" pela 2ª vez: o cursor vai para o campo (o autofocus só valia na 1ª).
+- Depois de salvar o nome, a planta fica onde estava (antes voltava para a vista inteira, porque o mapa se refaz com o nome novo).
+- Avisos curtos no campo: vazio ou só espaços, limite de 120 letras e nome repetido no pavimento (deixa gravar, decisão do Nicolas). A busca mostra o código do recinto junto do nome.
+- Teste de tela novo em `fvs_nomes_recinto.e2e.test.ts` (375, 768 e 1024, fonte normal e larga). Prints fora do repositório.
+- Ficha que abre na planta de ambientes (antes, a primeira por código: o SPDA vinha antes do Reboco): agora o aparelho lembra a última escolhida, por obra (`ficha_lembrada.ts`), ok do Professor. A ordem preferida por obra fica para depois (dado do pacote).
+
 ## 28/11/2026: nome do recinto dado no app (decisão do Nicolas, "Sim, pode criar"; desenho aprovado pelo Professor)
 
 - Tabela nova `fvs_nomes_recinto` (migração `20261128120000_fvs_nomes_recinto.sql`, só inclusão, `substitui_id` e `cancelado`; RLS de campo; só recinto tipo A). Bloco novo no fim de `nucleo/tabelas.ts`, com o ok do Professor para mexer no núcleo.

@@ -1,4 +1,4 @@
-# Guia de estilo do Sistema Obra
+# Guia de estilo do VIGA
 
 Este arquivo define o visual do app. Toda tela nova ou alterada segue estas regras. Se alguma regra entrar em conflito com um pedido, perguntar antes de mudar.
 

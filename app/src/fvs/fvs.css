@@ -2684,3 +2684,23 @@ header.so-cabecalho.fv-topo-inicio {
    fica com até 60% e quebra; a informação, com o resto */
 .fv-cab > .fv-nm { max-width: 60%; overflow-wrap: anywhere; }
 .fv-cab > .fv-inf { flex-basis: 30%; }
+
+/* rodada 13 (29/11): nome longo de recinto quebra linha no botão; o painel não rola de lado em 375 px */
+.fv-planta .fv-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.fv-painel .fv-sec select {
+  max-width: 100%;
+}
+.fv-cab {
+  flex-wrap: wrap;
+}
+.fv-cab > .fv-inf {
+  flex: 1 1 12em;
+}
+.fv-cab > .fv-nm {
+  max-width: 100%;
+}

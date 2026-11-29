@@ -36,7 +36,7 @@ Antes, uma vez: a migração `supabase/migrations/20261103234000_projetos.sql` a
 
 ### Passo 1: exportar a lista do Autodoc (à mão)
 
-O Sistema Obra não entra no Autodoc: quem exporta é a pessoa, com o login dela. No Autodoc, Projetos > **Relatórios**: limpe o filtro de data, escolha o projeto, Pesquisar, **Exportar > Exportar CSV**. Salve o arquivo como `05_revisoes_vigentes_autodoc_AAAA-MM-DD.csv` numa pasta fora do repositório e rode o passo 2.
+O app (VIGA) não entra no Autodoc: quem exporta é a pessoa, com o login dela. No Autodoc, Projetos > **Relatórios**: limpe o filtro de data, escolha o projeto, Pesquisar, **Exportar > Exportar CSV**. Salve o arquivo como `05_revisoes_vigentes_autodoc_AAAA-MM-DD.csv` numa pasta fora do repositório e rode o passo 2.
 
 ### Passo 2: importar e relatar (`importar_lista.py`)
 

@@ -66,6 +66,15 @@ export function limparNome(texto: string): string | null {
   return t && t.length <= NOME_DO_RECINTO_MAX ? t : null
 }
 
+/** Para comparar nomes (aviso de nome repetido): sem acento, sem maiúscula e sem espaço sobrando. */
+export const chaveDoNome = (nome: string): string =>
+  nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
 /** "Recinto sem nome N": o nome provisório do programa (pipeline/fvs/instalacoes.py, RECINTO_SEM_NOME). */
 export const ehNomeProvisorio = (nome: string | undefined | null): boolean => !!nome && /^Recinto sem nome \d+$/.test(nome)
 

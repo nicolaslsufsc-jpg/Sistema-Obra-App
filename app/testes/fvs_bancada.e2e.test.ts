@@ -339,7 +339,7 @@ suite('FVS na bancada (Chrome)', () => {
         // o contador vem em vários pedaços de texto ("1", "/", "24", " liberados"): troca todos os
         // que vêm antes do "· com NC" por um só, como numa obra grande
         // (desde 24/11 o "x/y liberados" fica num span próprio, .fv-prog-lib)
-        document.querySelector('.fv-prog .fv-prog-lib')!.textContent = '1.234/4.348 liberados'
+        document.querySelector('.fv-prog .fv-prog-lib')!.textContent = '1.234/5.000 liberados'
       })
       const medida = await p.evaluate(() => {
         const linha = (e: Element | null) => {

@@ -1,6 +1,6 @@
 # app/
 
-PWA do Sistema Obra (Vite + TypeScript + Preact + Dexie + supabase-js).
+PWA do VIGA, o app do projeto Sistema Obra (Vite + TypeScript + Preact + Dexie + supabase-js).
 
 ```bash
 cd app

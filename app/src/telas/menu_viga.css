@@ -211,6 +211,15 @@
 .viga-menu .modulo-futuro strong {
   color: var(--viga-marrom);
 }
+/* nome + selo (Menu.tsx): o selo segue o texto, colado à última palavra, no meio da altura da letra */
+.viga-menu .modulo-nome {
+  min-width: 0;
+}
+.viga-menu .modulo-nome .selo-beta,
+.viga-menu .modulo-nome .selo-em-breve {
+  margin-left: 4px;
+  vertical-align: middle;
+}
 .viga-menu .modulo-descricao {
   grid-column: 1;
   font-size: 14px;

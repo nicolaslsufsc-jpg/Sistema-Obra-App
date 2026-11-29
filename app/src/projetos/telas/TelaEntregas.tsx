@@ -22,8 +22,22 @@ const PERIODOS: { p: Periodo; rotulo: string }[] = [
 ]
 
 export function TelaEntregas({ ctx, aoSair, buscaInicial }: { ctx: Contexto; aoSair: () => void; buscaInicial?: string }) {
-  const { dados, ir } = ctx
   const { base, resumo } = usarBase(ctx)
+  if (base === undefined) return <main class="tela">Carregando…</main>
+  return (
+    <main class="tela pj-painel">
+      <CabecalhoBase ctx={ctx} aba="entregas" aoSair={aoSair} base={base} temCruzamento={!!resumo} />
+      <section class="pj-bloco">
+        <h2>Entregas</h2>
+        <ListaEntregas ctx={ctx} buscaInicial={buscaInicial} />
+      </section>
+    </main>
+  )
+}
+
+/** A lista das entregas com busca e filtros (também na aba Entregas do protótipo em abas, telas/TelaAbas.tsx). */
+export function ListaEntregas({ ctx, buscaInicial }: { ctx: Contexto; buscaInicial?: string }) {
+  const { dados, ir } = ctx
   const [busca, setBusca] = useState(buscaInicial ?? '')
   const [periodo, setPeriodo] = useState<Periodo>('tudo')
   const [de, setDe] = useState('')
@@ -42,73 +56,68 @@ export function TelaEntregas({ ctx, aoSair, buscaInicial }: { ctx: Contexto; aoS
   const lista = filtrarEntregas(todas, filtro)
   const pranchas = lista.reduce((n, x) => n + x.pranchas, 0)
 
-  if (base === undefined) return <main class="tela">Carregando…</main>
   return (
-    <main class="tela pj-painel">
-      <CabecalhoBase ctx={ctx} aba="entregas" aoSair={aoSair} base={base} temCruzamento={!!resumo} />
-      <section class="pj-bloco">
-        <h2>Entregas</h2>
-        {ctx.semConta ? (
-          <p class="discreto">As entregas registradas no app ficam no servidor: entre com a sua conta para ver a lista.</p>
-        ) : (
-          <>
-            <p class="discreto" data-testid="entregas-resumo">
-              {todas.length === 0
-                ? 'Sem entregas'
-                : `${plural(lista.length, 'entrega', 'entregas')}${lista.length !== todas.length ? ` de ${todas.length}` : ''} · ${plural(pranchas, 'prancha', 'pranchas')}. Toque para abrir o comprovante.`}
-            </p>
-            <div class="pj-busca">
-              <input type="search" aria-label="Buscar pessoa ou empresa" placeholder="Buscar pessoa ou empresa" value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
+    <>
+      {ctx.semConta ? (
+        <p class="discreto">As entregas registradas no app ficam no servidor: entre com a sua conta para ver a lista.</p>
+      ) : (
+        <>
+          <p class="discreto" data-testid="entregas-resumo">
+            {todas.length === 0
+              ? 'Sem entregas'
+              : `${plural(lista.length, 'entrega', 'entregas')}${lista.length !== todas.length ? ` de ${todas.length}` : ''} · ${plural(pranchas, 'prancha', 'pranchas')}. Toque para abrir o comprovante.`}
+          </p>
+          <div class="pj-busca">
+            <input type="search" aria-label="Buscar pessoa ou empresa" placeholder="Buscar pessoa ou empresa" value={busca} onInput={(e) => setBusca(e.currentTarget.value)} />
+          </div>
+          <div class="pj-filtros" role="group" aria-label="Período" data-testid="entregas-periodo">
+            {PERIODOS.map((x) => (
+              <button key={x.p} type="button" class={periodo === x.p ? 'ativa' : ''} aria-pressed={periodo === x.p} onClick={() => setPeriodo(x.p)}>
+                {x.rotulo}
+              </button>
+            ))}
+          </div>
+          {periodo === 'datas' && (
+            <div class="pj-campos-2 pj-datas">
+              <label>
+                De <input type="date" value={de} max={ate || undefined} onInput={(e) => setDe(e.currentTarget.value)} data-testid="entregas-de" />
+              </label>
+              <label>
+                Até <input type="date" value={ate} min={de || undefined} onInput={(e) => setAte(e.currentTarget.value)} data-testid="entregas-ate" />
+              </label>
             </div>
-            <div class="pj-filtros" role="group" aria-label="Período" data-testid="entregas-periodo">
-              {PERIODOS.map((x) => (
-                <button key={x.p} type="button" class={periodo === x.p ? 'ativa' : ''} aria-pressed={periodo === x.p} onClick={() => setPeriodo(x.p)}>
-                  {x.rotulo}
-                </button>
-              ))}
-            </div>
-            {periodo === 'datas' && (
-              <div class="pj-campos-2 pj-datas">
-                <label>
-                  De <input type="date" value={de} max={ate || undefined} onInput={(e) => setDe(e.currentTarget.value)} data-testid="entregas-de" />
-                </label>
-                <label>
-                  Até <input type="date" value={ate} min={de || undefined} onInput={(e) => setAte(e.currentTarget.value)} data-testid="entregas-ate" />
-                </label>
-              </div>
-            )}
-            <div class="pj-filtros" role="group" aria-label="Assinatura">
-              {(
-                [
-                  ['todas', 'Todas'],
-                  ['assinadas', 'Assinadas'],
-                  ['sem', 'Sem assinatura'],
-                ] as const
-              ).map(([v, r]) => (
-                <button key={v} type="button" class={assinatura === v ? 'ativa' : ''} aria-pressed={assinatura === v} onClick={() => setAssinatura(v)}>
-                  {r}
-                </button>
-              ))}
-            </div>
-            {todas.length > 0 && lista.length === 0 && <p class="discreto">Sem entregas com esse filtro</p>}
-            <ul class="pj-lista-painel" data-testid="entregas-lista">
-              {lista.map((x) => (
-                <li key={x.chave} class="pj-linha-painel pj-tocavel pj-entrega" data-testid="entrega-linha" {...tocavel(() => ir({ nome: 'comprovante', chave: x.chave }))}>
-                  <div>
-                    <b>{x.colaborador || 'sem nome'}</b> <span class="discreto">· {x.empresa}</span>
-                    <div class="discreto">
-                      {x.assinaturaId ? dataHoraDe(x.quando) : dataBR(x.dia)} · {plural(x.pranchas, 'prancha', 'pranchas')}
-                      {x.copias !== x.pranchas ? ` (${plural(x.copias, 'cópia', 'cópias')})` : ''}
-                      {x.devolvidas ? ` · ${x.devolvidas} devolvida${x.devolvidas > 1 ? 's' : ''}` : ''}
-                    </div>
+          )}
+          <div class="pj-filtros" role="group" aria-label="Assinatura">
+            {(
+              [
+                ['todas', 'Todas'],
+                ['assinadas', 'Assinadas'],
+                ['sem', 'Sem assinatura'],
+              ] as const
+            ).map(([v, r]) => (
+              <button key={v} type="button" class={assinatura === v ? 'ativa' : ''} aria-pressed={assinatura === v} onClick={() => setAssinatura(v)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          {todas.length > 0 && lista.length === 0 && <p class="discreto">Sem entregas com esse filtro</p>}
+          <ul class="pj-lista-painel" data-testid="entregas-lista">
+            {lista.map((x) => (
+              <li key={x.chave} class="pj-linha-painel pj-tocavel pj-entrega" data-testid="entrega-linha" {...tocavel(() => ir({ nome: 'comprovante', chave: x.chave }))}>
+                <div>
+                  <b>{x.colaborador || 'sem nome'}</b> <span class="discreto">· {x.empresa}</span>
+                  <div class="discreto">
+                    {x.assinaturaId ? dataHoraDe(x.quando) : dataBR(x.dia)} · {plural(x.pranchas, 'prancha', 'pranchas')}
+                    {x.copias !== x.pranchas ? ` (${plural(x.copias, 'cópia', 'cópias')})` : ''}
+                    {x.devolvidas ? ` · ${x.devolvidas} devolvida${x.devolvidas > 1 ? 's' : ''}` : ''}
                   </div>
-                  {x.assinaturaId ? <span class="pj-selo ok">assinada</span> : <span class="pj-selo rec">sem assinatura</span>}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-    </main>
+                </div>
+                {x.assinaturaId ? <span class="pj-selo ok">assinada</span> : <span class="pj-selo rec">sem assinatura</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
   )
 }

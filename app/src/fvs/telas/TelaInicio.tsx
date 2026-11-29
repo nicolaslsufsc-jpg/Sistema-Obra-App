@@ -36,6 +36,8 @@ import { filtrarListaAoAbrir } from './TelaReprovacoes'
 import { quantosLocais } from '../locais'
 import '../../telas/cabecalho.css'
 import { Ajuda } from '../../telas/Ajuda'
+import { usarVersaoPc } from '../../pc/versao_pc'
+import { fvsPcParaQuem } from '../pc/ligado'
 
 const OBRA_INTEIRA = 'obra-inteira'
 /** filtro por acabamento no menu do pavimento (sessão 5, 24/11/2026): a escolha, guardada na sessão */
@@ -63,6 +65,8 @@ export interface NivelDoInicio {
 
 export function TelaInicio({ ctx, aviso, nivel }: { ctx: ContextoFvs; aviso: string; nivel?: NivelDoInicio }) {
   const { dados, props, online, ir, voltar, sistema } = ctx
+  // tela de PC (larga e com mouse): a entrada da FVS no computador (pc/ligado.ts)
+  const telaDePc = usarVersaoPc().serve
   // sem conta, a planta vem do pacote da obra (.zip ou pasta), não da internet: o Baixar não espera a rede
   // (testador, 08/11: no aparelho do .zip a pergunta dizia "é só baixar de novo" e o Baixar pedia internet)
   const semRede = !online && !ctx.local
@@ -911,6 +915,13 @@ export function TelaInicio({ ctx, aviso, nivel }: { ctx: ContextoFvs; aviso: str
             Escoramento e desforma: {escoramento.podem} {escoramento.podem === 1 ? 'pode retirar' : 'podem retirar'} · {escoramento.aguardam} aguardando
           </b>
           <span>Ver por pavimento ›</span>
+        </button>
+      )}
+      {/* FVS no computador (protótipo de 29/11/2026): só com a chave de teste, em tela de PC e para gestor */}
+      {fvsPcParaQuem(props.obra.papel, telaDePc) && (
+        <button type="button" class="fv-entra-rep" data-testid="fvs-entra-pc" onClick={() => ir({ nome: 'pc' })}>
+          <b>FVS no computador</b>
+          <span>A obra por local e a conferência em lote ›</span>
         </button>
       )}
       {(dados.regras.prazos.length > 0 || dados.regras.ligacoes.length > 0 || !!dados.regras.fora) && (

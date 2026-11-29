@@ -16,6 +16,8 @@ import { TelaPlanta } from './TelaPlanta'
 import { TelaRegras } from './TelaRegras'
 import { TelaEscoramento } from './TelaEscoramento'
 import { TelaReprovacoes } from './TelaReprovacoes'
+import { TelaFvsPc } from '../pc/TelaFvsPc'
+import { FVS_PC_LIGADO, ehGestorDaObra } from '../pc/ligado'
 import '../fvs.css'
 import type { AbaDosAmbientes } from '../opcoes_ambientes'
 
@@ -33,6 +35,8 @@ export type TelaFvs =
   /** servico (código da ficha, 23/11/2026): o local abre nessa ficha quando ele tem mais de uma */
   | { nome: 'local'; localId: string; servico?: string }
   | { nome: 'escoramento' }
+  /** FVS no computador (protótipo de 29/11/2026, docs/modulos/1_fvs_pc.md): só com FVS_PC_LIGADO, para gestor */
+  | { nome: 'pc' }
   /** pecaId, fichaCampoId e item: abre centrada na peça, com o painel nessa ficha e nesse item;
    *  servico e aba: planta de ambientes aberta pelo menu do pavimento (opcoes_ambientes.ts, campo `abre`);
    *  tipo: aba da forma aberta por uma opção da Estrutura (P, V, L, F, B) */
@@ -210,6 +214,7 @@ export function ModuloFvs(props: PropsModulo) {
   if (tela.nome === 'regras') return <TelaRegras ctx={ctx} />
   if (tela.nome === 'locais') return <TelaLocais ctx={ctx} aviso={aviso} servicoInicial={tela.servico} />
   if (tela.nome === 'local') return <TelaLocal key={tela.localId} ctx={ctx} localId={tela.localId} servico={tela.servico} aviso={aviso} />
+  if (tela.nome === 'pc' && FVS_PC_LIGADO && ehGestorDaObra(obra.papel)) return <TelaFvsPc ctx={ctx} />
   if (tela.nome === 'escoramento') return <TelaEscoramento ctx={ctx} aviso={aviso} />
   if (tela.nome === 'duplicadas' && ctx.sistema) return <TelaDuplicadas ctx={ctx} sistema={ctx.sistema} aviso={aviso} />
   // os três níveis do início são a mesma tela (o download em andamento continua ao trocar de nível)

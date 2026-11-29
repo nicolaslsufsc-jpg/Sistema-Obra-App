@@ -21,7 +21,7 @@ Referência, não leitura obrigatória. O que vale hoje fica em [docs/modulos/ob
 
 ## Outra obra a partir de um pacote: o que saiu do arquivo do módulo
 - **Pacote EXE-PV, fora do repositório** (pasta da obra demo, com o script que o monta; cópia da carga em
-  `09_ESTAGIO\Obra demo EXE-PV`): 6 pavimentos (subsolo ao rooftop, um trecho de cada), 136 pilares, 87 vigas e
+  pasta da obra demo EXE-PV, fora do repositório): 6 pavimentos (subsolo ao rooftop, um trecho de cada), 136 pilares, 87 vigas e
   93 lajes com desenho, 4 concretagens e diário de EXEMPLO, 6 projetos. 472 linhas, 12 arquivos, imagens 5,9 MB.
   Linhas no servidor de testes (25/11, recarregadas na madrugada de 26/11 com carga + `atualizar_linhas.sql`: 316 elementos,
   12 arquivos com o hash novo); arquivos esperam a chave de testes. Aberta no app pela bancada local em 375 px e tablet

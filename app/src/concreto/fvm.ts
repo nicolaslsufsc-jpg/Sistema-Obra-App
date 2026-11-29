@@ -1,5 +1,5 @@
 // FVM: recebimento de materiais controlados (PBQP-H/SiAC 8.6.1 e 8.5.2), dentro do módulo Concreto.
-// Proposta de 14/11/2026 (fora do repositório, 09_ESTAGIO\PBQP-H\fvm_proposta.md). Aqui só as regras,
+// Proposta de 14/11/2026 (fora do repositório, na pasta do PBQP-H). Aqui só as regras,
 // sem tela e sem banco, para testar sozinhas.
 //
 // A lista de materiais controlados e os critérios de aceite são DADO da obra: chegam num arquivo

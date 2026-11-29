@@ -42,11 +42,21 @@ class ErroEnvio(Exception):
 
 
 def host(url: str) -> str:
-    """O host da URL em minúsculas, sem ponto no fim; sem esquema ("zktsuw...supabase.co") também vale."""
+    """O host da URL em minúsculas, sem ponto no fim; sem esquema ("zktsuw...supabase.co") também vale.
+
+    Normalizado como a rede faz (IDNA: letra de largura cheia vira a comum, o ponto ideográfico vira ponto), para
+    a trava não ser furada com Unicode (29/11/2026, achado do revisor de segurança). Host que não se normaliza ou
+    que não fica só em ASCII volta vazio, e o envio recusa."""
     url = url.strip()
     if "//" not in url:
         url = "//" + url
-    return (urllib.parse.urlsplit(url).hostname or "").rstrip(".").lower()
+    try:
+        bruto = urllib.parse.urlsplit(url).hostname or ""
+        h = bruto.encode("idna").decode("ascii") if bruto else ""
+    except (UnicodeError, ValueError):
+        return ""
+    h = h.rstrip(".").lower()
+    return h if h.isascii() else ""
 
 
 def e_servidor_da_obra(url: str) -> bool:

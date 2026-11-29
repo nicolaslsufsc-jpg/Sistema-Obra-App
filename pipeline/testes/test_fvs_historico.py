@@ -39,14 +39,14 @@ class TestPublicarHistorico(unittest.TestCase):
         """Achado 4 (24/11): "P184" de fora é o "P184a" do servidor; par do 2º sem saber o só de detalhe: o mais curto, com aviso."""
         pavs = [{"id": "pav-2", "nome": "2º Pavimento"}]
         elementos = [{"id": "s184a", "pavimento_id": "pav-2", "tipo": "P", "nome": "P184a"},
-                     {"id": "s102a", "pavimento_id": "pav-2", "tipo": "P", "nome": "P102a"},
-                     {"id": "s102aa", "pavimento_id": "pav-2", "tipo": "P", "nome": "P102aa"}]
+                     {"id": "s60a", "pavimento_id": "pav-2", "tipo": "P", "nome": "P60a"},
+                     {"id": "s60aa", "pavimento_id": "pav-2", "tipo": "P", "nome": "P60aa"}]
         ficha = lambda i, nome: {"id": i, "codigo": i, "ficha_codigo": PILAR, "pavimento": "2º Pavimento", "tipo": "P", "nome": nome}
-        h = {"fichas_campo": [ficha("a", "P184"), ficha("b", "P102"), ficha("c", "P102aa"), ficha("d", "P18")], "eventos": []}
+        h = {"fichas_campo": [ficha("a", "P184"), ficha("b", "P60"), ficha("c", "P60aa"), ficha("d", "P18")], "eventos": []}
         r = ph.resolver(h, self.FICHAS, pavs, elementos)
-        self.assertEqual([f["elemento_id"] for f in r["fichas"]], ["s184a", "s102a", "s102aa", None])
+        self.assertEqual([f["elemento_id"] for f in r["fichas"]], ["s184a", "s60a", "s60aa", None])
         self.assertEqual(len(r["avisos"]), 1)
-        self.assertIn("P102A, P102AA", r["avisos"][0])
+        self.assertIn("P60A, P60AA", r["avisos"][0])
         self.assertEqual(r["fora"], {"ficha com peça que não está no servidor (publique a planta)": 1})
 
     def test_troca_nomes_pelos_ids_do_servidor_e_mantem_data_e_nome(self):

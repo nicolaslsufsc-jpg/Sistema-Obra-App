@@ -41,7 +41,7 @@ class TestEncaixeEntreDuas(unittest.TestCase):
         self.assertEqual(e.em_comum, 12)
 
     def test_prancha_plotada_em_outra_escala(self):
-        # o Trecho 2 do 2º pavimento da obra piloto: 2,8% menor
+        # trecho de teste: 2,8% menor
         e = fu.encaixe_entre(BASE, transforma(BASE, 0.9725, -5000.0, 30.0))
         self.assertAlmostEqual(e.escala, 0.9725, places=4)
         self.assertAlmostEqual(e.dx, -5000.0, places=1)

@@ -56,6 +56,7 @@ class TestFiltros(unittest.TestCase):
         import os
         import stat
         with tempfile.TemporaryDirectory() as t:
+            rb.preparar_pasta(pathlib.Path(t))  # pasta de trabalho do restaurador, com a marca
             raiz = pathlib.Path(t) / "zip"
             planta = raiz / "obra" / "arquivos" / "fvs" / "plantas" / "p1"
             planta.mkdir(parents=True)
@@ -66,6 +67,33 @@ class TestFiltros(unittest.TestCase):
                 os.chmod(planta, stat.S_IREAD)
             rb.apagar_pasta(raiz)
             self.assertFalse(raiz.exists())
+
+    def test_pasta_sem_a_marca_do_restaurador_nao_perde_nada(self):
+        # Revisão de segurança de 29/11: um --pasta que já tenha "zip" ou "pg" de outra coisa não some.
+        with tempfile.TemporaryDirectory() as t:
+            pasta = pathlib.Path(t) / "outra_coisa"
+            (pasta / "zip").mkdir(parents=True)
+            importante = pasta / "zip" / "importante.txt"
+            importante.write_text("não é do restaurador", encoding="utf-8")
+            with self.assertRaises(rb.ErroRestauracao) as erro:
+                rb.preparar_pasta(pasta)
+            self.assertIn("apague essa pasta inteira", str(erro.exception))  # diz como resolver
+            with self.assertRaises(rb.ErroRestauracao):
+                rb.apagar_pasta(pasta / "zip")
+            with self.assertRaises(rb.ErroRestauracao):
+                rb.extrair(pathlib.Path(t) / "nao_importa.zip", pasta)
+            self.assertTrue(importante.is_file())
+            self.assertFalse((pasta / rb.MARCA).exists())
+
+    def test_pasta_nova_ou_vazia_ganha_a_marca_e_a_restauracao_seguinte_limpa(self):
+        with tempfile.TemporaryDirectory() as t:
+            for pasta in (pathlib.Path(t) / "nova", pathlib.Path(t)):  # que não existe; que existe vazia
+                rb.preparar_pasta(pasta)
+                self.assertTrue((pasta / rb.MARCA).is_file())
+                (pasta / "pg").mkdir()
+                rb.preparar_pasta(pasta)  # com a marca, a pasta com pg da vez anterior é aceita
+                rb.apagar_pasta(pasta / "pg")
+                self.assertFalse((pasta / "pg").exists())
 
     def test_token_falso_volta_com_a_pessoa(self):
         carga = rb.carga_do_token("Bearer " + rb.token_falso(PESSOA, "a@local.test"))

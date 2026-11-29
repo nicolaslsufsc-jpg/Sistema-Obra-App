@@ -224,7 +224,7 @@ def alinhar_pranchas(pecas: list[dict], lidas: list[dict], manuais: dict | None 
         if not res.ok and not T:
             # os outros tons: vale o primeiro que encaixa; um em dúvida ("duas soluções parecidas") só se nenhum
             # encaixar. Até 29/11 o primeiro em dúvida parava a busca: no Pilotis da obra piloto, o branco (falsos
-            # pilares, 5 de 609) vinha antes do cinza do SPDA, que encaixa, e duas das três pranchas ficavam fora.
+            # pilares, poucos batendo) vinha antes do cinza do SPDA, que encaixa, e duas das três pranchas ficavam fora.
             achado, em_duvida = None, None
             for tom, pts in pr.get("outros") or []:
                 r2 = al.alinhar(pts, destino, escala=esperada)

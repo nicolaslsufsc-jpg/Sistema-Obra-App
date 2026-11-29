@@ -133,6 +133,15 @@ class TestEnviarPacote(unittest.TestCase):
             self.assertTrue(E.e_servidor_da_obra(url), url)
             self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
         self.assertEqual(E.main(["x", "--url", "", "--chave", "k"]), 1)  # sem host: recusa
+        # Unicode (29/11, revisor): letra de largura cheia e ponto ideográfico chegam no mesmo host pela rede
+        largura_cheia = "".join(chr(ord(ch) + 0xFEE0) if "a" <= ch <= "z" else ch for ch in h)
+        for url in (f"https://{largura_cheia}", f"https://{h.replace('.', chr(0x3002))}", f"https://{largura_cheia.replace('.', chr(0x3002))}/"):
+            self.assertEqual(E.host(url), h, url)
+            self.assertTrue(E.e_servidor_da_obra(url), url)
+            self.assertEqual(E.main(["x", "--url", url, "--chave", "k"]), 1, url)
+        # host que não se normaliza (rótulo longo demais): vazio, e o envio recusa
+        self.assertEqual(E.host("https://" + "a" * 70 + ".supabase.co"), "")
+        self.assertEqual(E.main(["x", "--url", "https://" + "a" * 70 + ".supabase.co", "--chave", "k"]), 1)
 
     def test_servidor_de_testes_passa_pela_trava(self):
         for url in ("https://tbscnqazrveiaoqgpgxs.supabase.co", "HTTPS://TBSCNQAZRVEIAOQGPGXS.supabase.co/"):

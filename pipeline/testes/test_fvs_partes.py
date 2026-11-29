@@ -40,7 +40,7 @@ def det_parte(chave):
 class TestNomes(unittest.TestCase):
     def test_consolo(self):
         self.assertEqual(partes.nomes_do_consolo("CONSOLO P81"), ["P81"])
-        self.assertEqual(partes.nomes_do_consolo("CONSOLO P102=P103"), ["P102", "P103"])
+        self.assertEqual(partes.nomes_do_consolo("CONSOLO P60=P61"), ["P60", "P61"])
         self.assertEqual(partes.nomes_do_consolo("2xCONSOLO P50=P70"), ["P50", "P70"])
         self.assertEqual(partes.nomes_do_consolo("CONSOLO P326 ESC 1:25"), ["P326"])
         self.assertEqual(partes.nomes_do_consolo("CONSOLO P219=P220= P246"), ["P219", "P220", "P246"])
@@ -98,12 +98,12 @@ class TestMacicoNaForma(unittest.TestCase):
         self.assertEqual(partes.marcar_macico_na_forma(pecas, cub), [])
 
     def test_relatorio_avisa_so_quem_ficou_sem_capitel(self):
-        pecas = [self.pilar("P64b", 1000, 1000), self.pilar("P67a", 3000, 1000), self.pilar("P5", 5000, 1000)]
+        pecas = [self.pilar("P34b", 1000, 1000), self.pilar("P67a", 3000, 1000), self.pilar("P5", 5000, 1000)]
         for p in pecas[:2]:
             p["macico_na_forma"] = True
         rel = partes.distribuir_partes(pecas, {}, {"P67"})  # a prancha diz "P67": cai no P67a pela base do nome
         self.assertEqual(rel["capiteis"], ["P67a (P67)"])
-        self.assertEqual(rel["macico_sem_prancha"], ["P64b"])
+        self.assertEqual(rel["macico_sem_prancha"], ["P34b"])
 
     def test_cubetas_so_da_camada_da_nervurada(self):
         class R:
@@ -172,12 +172,12 @@ class TestDistribuir(unittest.TestCase):
         self.assertEqual(pecas[0]["partes"][0]["detalhe"]["chave"], "C_P81a")
 
     def test_capitel_uma_vez_por_pilar_e_lista_de_outro_pavimento_ignorada(self):
-        pecas = [pilar("P78", 0, 0, 10, 40), {**pilar("P78a", 0, 0, 10, 40), "so_detalhe": True}, pilar("P65", 50, 0, 60, 40)]
-        rel = partes.distribuir_partes(pecas, {}, {"P78a", "P78aa", "P65", "P999"}, {"capitel": {"P65": det_parte("K_P65")}})
+        pecas = [pilar("P76", 0, 0, 10, 40), {**pilar("P76a", 0, 0, 10, 40), "so_detalhe": True}, pilar("P65", 50, 0, 60, 40)]
+        rel = partes.distribuir_partes(pecas, {}, {"P76a", "P76aa", "P65", "P999"}, {"capitel": {"P65": det_parte("K_P65")}})
         self.assertEqual([pt["tipo"] for pt in pecas[0]["partes"]], ["capitel"])
         self.assertEqual([pt["tipo"] for pt in pecas[2]["partes"]], ["capitel"])
-        self.assertEqual(rel["capiteis"], ["P65", "P78 (P78a)"])
-        self.assertEqual(rel["sem_detalhe"], ["capitel P78a"])
+        self.assertEqual(rel["capiteis"], ["P65", "P76 (P76a)"])
+        self.assertEqual(rel["sem_detalhe"], ["capitel P76a"])
         self.assertEqual(rel["capitel_sem_pilar"], [])
 
     def test_consolo_sem_pilar_com_ficha(self):
@@ -378,12 +378,12 @@ class TestRecorteDoMacico(unittest.TestCase):
         self.assertEqual(len(por[1]), 1)
 
     def test_desenho_que_comeca_bem_a_esquerda_do_proprio_titulo(self):
-        # 25/11, 4º da obra piloto (medidas da prancha): o 1º desenho do P80a começa 40,3 pt à esquerda do título
-        # dele; com folga de 40 ia para o P62a (3 desenhos num, 1 no outro)
+        # prancha de teste: o 1º desenho do P44a começa 40,3 pt à esquerda do título
+        # dele; com folga de 40 ia para o P42a (3 desenhos num, 1 no outro)
         import pymupdf
 
-        titulos = [("A", pymupdf.Rect(1473, 1864, 1869, 1884), ["P62a"]),
-                   ("B", pymupdf.Rect(2052.3, 1873, 2448, 1892), ["P80a"])]
+        titulos = [("A", pymupdf.Rect(1473, 1864, 1869, 1884), ["P42a"]),
+                   ("B", pymupdf.Rect(2052.3, 1873, 2448, 1892), ["P44a"])]
         caixas = [pymupdf.Rect(1460, 1876, 1720, 2308), pymupdf.Rect(1728, 1900, 1988, 2308),
                   pymupdf.Rect(2012, 1884, 2244, 2308), pymupdf.Rect(2268, 1916, 2500, 2308)]
         por = partes._desenhos_por_titulo(caixas, titulos, pymupdf.Matrix(1, 1))

@@ -139,6 +139,8 @@ import './escolha.css'
 import type { ContextoFvs } from './ModuloFvs'
 import { filtrarListaAoAbrir } from './TelaReprovacoes'
 import { recortesDoAmbiente } from '../projetos_ambiente'
+import { avancoDoDetalhe, comodosComDetalhe, DETALHE_HIDRO_LIGADO, plantasDoDetalhe, pontosQueAFichaConfere, semOsDoDetalhe, textoDoBotaoDoDetalhe } from '../detalhe_hidro'
+import { TelaDetalheHidro } from './TelaDetalheHidro'
 import { usarCamadas } from './usarCamadas'
 import type { AbaDosAmbientes } from '../opcoes_ambientes'
 import { ambientesSemTipo, fichaValeNoLocal } from '../comodos'
@@ -262,6 +264,9 @@ interface Props {
 
 /** "Confirmar OK em todos": quantos registros por transação no aparelho (entre uma parte e outra, "Gravando x de y…"). */
 const LOTE_PARTE = 500
+
+/** planta de instalações sem cômodo com detalhe (o mesmo objeto: a lista de pontos não muda à toa) */
+const SEM_DETALHE: ReturnType<typeof comodosComDetalhe> = new Map()
 
 export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, itemInicial, servicoInicial, abaInicial, tipoInicial, aviso }: Props) {
   const { dados, props, online, ir, voltar, recarregar, registrados, sistema } = ctx
@@ -436,7 +441,36 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
   // planta de instalações (hidro, sanitário; 20/11/2026): só os pontos da disciplina, sem áreas nem peças
   // só planta de pontos: a de furação também traz "disciplina" no manifest
   const deInstalacoes = !!disciplinaDePontos(manifest?.disciplina)
-  const pontos = manifest?.pontos
+  // detalhe hidrossanitário (resposta 1 do Nicolas, 30/11/2026): no cômodo com detalhe, os pontos desta planta daquela
+  // disciplina saem da conta e da tela (confere-se no detalhe, pela planta de ambientes do mesmo pavimento)
+  // Enquanto lê os pacotes de ambientes, a planta não mostra pontos nem conta: no aparelho lento os pontos que saem
+  // apareciam por um instante (e um toque neles gravava). A leitura é da planta e das irmãs de agora (`chave`).
+  const chaveDoDetalhe = `${plantaId}|${irmas.map((p) => p.id).join(',')}`
+  const precisaDoDetalhe = DETALHE_HIDRO_LIGADO && deInstalacoes && irmas.some(ehDeAmbientes)
+  const [detalheLido, setDetalheLido] = useState<{ chave: string; m: ReturnType<typeof comodosComDetalhe> } | null>(null)
+  useEffect(() => {
+    if (!precisaDoDetalhe) return
+    let vivo = true
+    ;(async () => {
+      const m: ReturnType<typeof comodosComDetalhe> = new Map()
+      try {
+        for (const amb of irmas.filter(ehDeAmbientes)) {
+          const pac = await abrirPacoteOuAnterior(amb.id, (dados.anterioresDe.get(amb.id) ?? []).map((a) => a.id)).catch(() => null)
+          if (!pac) continue
+          for (const [id, ds] of comodosComDetalhe(pac.manifest.elementos, pac.manifest.detalhes)) m.set(id, new Set([...(m.get(id) ?? []), ...ds]))
+          pac.fechar()
+        }
+      } finally {
+        if (vivo) setDetalheLido({ chave: chaveDoDetalhe, m })
+      }
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [chaveDoDetalhe, precisaDoDetalhe])
+  const lendoDetalhe = precisaDoDetalhe && detalheLido?.chave !== chaveDoDetalhe
+  const comDetalhe = (detalheLido?.chave === chaveDoDetalhe && detalheLido.m) || SEM_DETALHE
+  const pontos = useMemo(() => (lendoDetalhe ? undefined : semOsDoDetalhe(manifest?.pontos, comDetalhe)), [manifest, comDetalhe, lendoDetalhe])
   // filtro por tipo de ponto (SPDA igual aos furos, 22/11): esconde os outros, e a contagem e o toque seguem
   const [filtroPontos, setFiltroPontos] = useState<FiltroDePontos>('todos')
   const opcoesDosPontos = useMemo(() => (deInstalacoes ? opcoesDoFiltroDePontos(pontos) : []), [pontos, deInstalacoes])
@@ -3059,7 +3093,7 @@ O nome dado fica guardado no histórico.`)) return
           }}
         />
         {listaDaBusca}
-        {tipo === 'I' && (!fichaDoPonto() || (pontos && fichasDosPontos.size === 0)) ? (
+        {lendoDetalhe ? null : tipo === 'I' && (!fichaDoPonto() || (pontos && fichasDosPontos.size === 0)) ? (
           // planta de consulta (PPCI, SPDA sem ficha; decisão do Nicolas, 21/11/2026: "não vai para ficha"): nada grava;
           // também a que tem ficha na disciplina, mas nenhum ponto de tipo que ela marca (25/11: em vez de "0/0 OK")
           <span class="fv-prog" data-testid="fvs-progresso" title="Planta para olhar e conferir no local: nenhuma ficha tem o item destes pontos">
@@ -3802,6 +3836,8 @@ O nome dado fica guardado no histórico.`)) return
           executar={executar}
           aoFechar={fecharPainel}
           aoZoom={abrirZoom}
+          abrirSobre={abrirSobre}
+          fecharSobre={fecharSobre}
           avisar={avisar}
           avisarLote={avisarLote}
           ligar={(cx, ficha, itens, evs) => ligar(cx, sel, ficha, itens, evs)}
@@ -3922,6 +3958,9 @@ interface PropsPainel {
   executar: (passo: (eventosDe: (id: string) => EventoFvs[]) => Promise<Linha | Linha[] | void>) => Promise<unknown>
   aoFechar: () => void
   aoZoom: (src: string) => void
+  /** o detalhe hidro do cômodo é uma camada no histórico: o voltar do Android fecha só ele (usarCamadas) */
+  abrirSobre: (aoCancelar: () => void) => void
+  fecharSobre: () => void
   avisar: (t: string) => void
   avisarLote: (t: string, gravados: readonly Linha[]) => void
   /** as ligações depois de um C neste local (na área de laje, também nas peças de dentro dela) */
@@ -4009,6 +4048,9 @@ function Painel(p: PropsPainel) {
   const trilha = aberta && aberta.id !== SO_NO_APP ? aberta.id : null
   const eventos = aberta ? eventosDaFichaAberta(evsDoPainel, aberta) : daFichaAberta(evsDoPainel, trilha)
   const c: Contexto = { ...p.c, fichaCampoId: trilha }
+  // detalhe hidrossanitário do cômodo (30/11/2026): o botão "Conferir no detalhe (x de y OK)" abre a TelaDetalheHidro
+  const [hidroAberto, setHidroAberto] = useState(false)
+  const pontosDoDetalhe = DETALHE_HIDRO_LIGADO && peca.tipo === 'A' ? pontosQueAFichaConfere(plantasDoDetalhe(peca, pacote.manifest.detalhes, ficha?.codigo), ficha) : []
   // unidade de conferência (ideia 14): grupo só para o marcado no app (ficha aberta do sistema oficial é do local)
   const grupo = trilha ? undefined : p.grupoDe?.(ficha)
   const avisoUnidade = avisoDaUnidadeAnterior(ctx.dados.regras, ficha?.codigo, eventos.filter((e) => e.ficha_id === ficha?.id && e.resultado).map((e) => e.criado_em_dispositivo))
@@ -4587,6 +4629,33 @@ function Painel(p: PropsPainel) {
         )}
         {peca.tipo === 'A' && recortesA.length > 0 ? (
           <>
+            {pontosDoDetalhe.length > 0 && (
+              <div class="fv-sec">
+                <button type="button" class="fv-botao-detalhe" data-testid="fvs-hidro-abrir" onClick={() => {
+                    setHidroAberto(true)
+                    p.abrirSobre(() => setHidroAberto(false))
+                  }}>
+                  {textoDoBotaoDoDetalhe(avancoDoDetalhe(pontosDoDetalhe, (id) => ctx.dados.eventosDe.get(id) ?? []))}
+                </button>
+              </div>
+            )}
+            {hidroAberto && (
+              <TelaDetalheHidro
+                peca={peca}
+                pacote={pacote}
+                ficha={ficha}
+                c={p.c}
+                eventosDe={(id) => ctx.dados.eventosDe.get(id) ?? []}
+                executar={p.executar}
+                pode={p.pode}
+                avisar={p.avisar}
+                aoZoom={p.aoZoom}
+                aoFechar={() => {
+                  setHidroAberto(false)
+                  p.fecharSobre()
+                }}
+              />
+            )}
             {recortesA.map((r) => {
               const img = pacote.url(`d:${r.chave}`)
               return (

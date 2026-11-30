@@ -35,14 +35,15 @@ export function usarCamadas(pecaInicial: string | undefined) {
         }
         return
       }
+      // a imagem ampliada fica por cima de tudo (até do detalhe do cômodo, que é uma camada "sobre"): sai primeiro
+      if (zoomAgora.current) {
+        setZoom(null)
+        return
+      }
       if (cancelarSobre.current) {
         const cancelar = cancelarSobre.current
         cancelarSobre.current = null
         cancelar()
-        return
-      }
-      if (zoomAgora.current) {
-        setZoom(null)
         return
       }
       setSel((e.state.painel as string | undefined) ?? null)

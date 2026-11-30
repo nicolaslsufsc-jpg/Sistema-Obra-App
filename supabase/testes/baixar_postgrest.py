@@ -7,7 +7,9 @@ No GitHub Actions o release vem primeiro (mesma rede); fora dele, o registro (o 
 nas sessões do Claude). Cada fonte tenta 3 vezes, com espera crescente (5 s, 15 s), antes da outra.
 
 Versão fixa: PGRST_VERSAO (o workflow define, e a chave do cache usa a mesma), ou o argumento,
-ou o padrão abaixo. Trocar a versão = mudar aqui e no .github/workflows/testes.yml.
+ou o padrão abaixo. Trocar a versão = mudar aqui (PADRAO e SHA256) e no .github/workflows/testes.yml.
+O executável só é gravado e só roda se o sha256 bater com o fixado aqui (as duas fontes entregam o mesmo
+arquivo; conferido em 30/11/2026). O do cache também é conferido antes de rodar.
 
 Uso: python3 -I supabase/testes/baixar_postgrest.py [versão]
 Imprime o caminho do executável (fica em ~/.cache/sistema-obra/postgrest-<versão>/postgrest; o
@@ -20,8 +22,13 @@ import subprocess
 import sys
 import tarfile
 import time
+import hashlib
 
 PADRAO = "v13.0.7"
+# sha256 do executável linux x86-64 (bin/postgrest da imagem = postgrest do release linux-static)
+SHA256 = {
+    "v13.0.7": "036738687f9814a9db5f3d78afa6e614bcf20c66add04455e34ea494784db7b3",
+}
 VERSAO = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PGRST_VERSAO") or PADRAO
 REPO = "supabase/postgrest"
 DESTINO = os.path.expanduser(f"~/.cache/sistema-obra/postgrest-{VERSAO}")
@@ -52,7 +59,15 @@ def baixar(url, cabecalhos=()):
     return r.stdout
 
 
+def sha256(conteudo):
+    return hashlib.sha256(conteudo).hexdigest()
+
+
 def gravar(conteudo):
+    # confere antes de gravar: arquivo trocado no caminho nunca vira executável aqui
+    achado = sha256(conteudo)
+    if achado != SHA256[VERSAO]:
+        raise FalhaDeDownload(f"sha256 diferente do fixado ({achado}); o arquivo não foi gravado")
     with open(BIN, "wb") as f:
         f.write(conteudo)
     os.chmod(BIN, 0o755)
@@ -92,9 +107,13 @@ def do_github():
 
 
 def funciona():
-    """O executável existe e roda (um cache ou download estragado não passa)."""
+    """O executável existe, tem o sha256 fixado e roda (um cache ou download estragado não passa)."""
     if not os.access(BIN, os.X_OK):
         return False
+    with open(BIN, "rb") as f:
+        if sha256(f.read()) != SHA256[VERSAO]:
+            print("[baixar_postgrest] o executável guardado não tem o sha256 fixado: baixa de novo", file=sys.stderr)
+            return False
     try:
         r = subprocess.run([BIN, "--version"], capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -108,6 +127,9 @@ def funciona():
 
 
 def main():
+    if VERSAO not in SHA256:
+        sys.exit(f"PostgREST {VERSAO}: sem sha256 fixado em supabase/testes/baixar_postgrest.py (SHA256). "
+                 "Confira o arquivo das duas fontes e acrescente o sha256 antes de usar outra versão.")
     if funciona():
         print(BIN)
         return

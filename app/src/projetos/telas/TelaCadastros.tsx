@@ -386,7 +386,7 @@ function CadPessoas({ ctx }: { ctx: Contexto }) {
                   ) : (
                     <span class="pj-selo ok">cadastrada</span>
                   )}
-                  {p && p.cadeia.length > 1 && <span class="discreto"> · {plural(p.cadeia.length - 1, 'mudança', 'mudanças')}</span>}
+                  {p && p.cadeia.length - 1 + (p.outrasPontas?.length ?? 0) > 0 && <span class="discreto"> · {plural(p.cadeia.length - 1 + (p.outrasPontas?.length ?? 0), 'mudança', 'mudanças')}</span>}
                 </td>
                 <td>{l.emCampo}</td>
                 <td>{l.ultimaEntrega ? dataBR(l.ultimaEntrega) : '—'}</td>

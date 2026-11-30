@@ -141,3 +141,39 @@ describe('dado ruim do servidor: cadeia que aponta para si ou em círculo (revis
     expect(empresas[0].nome).toBe('Alfa Ltda')
   })
 })
+
+describe('mesma pessoa corrigida em dois PCs sem internet (cadeia bifurcada, 30/11)', () => {
+  const l = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ id, empresa_id: 'alfa', nome: id, criado_em_dispositivo: '2026-11-30T08:00:00Z', ...extra }) as unknown as Linha
+  it('vale a ponta mais nova; a outra fica no histórico; a pessoa não duplica nem some', () => {
+    const vigentes = pessoasVigentes([
+      l('p1', { nome: 'Joao' }),
+      l('p2', { nome: 'João', substitui_id: 'p1', criado_em_dispositivo: '2026-11-30T09:00:00Z' }), // PC 1
+      l('p3', { nome: 'João Silva', empresa_id: 'beta', substitui_id: 'p1', criado_em_dispositivo: '2026-11-30T09:30:00Z' }), // PC 2
+      l('q1', { nome: 'Maria' }),
+    ])
+    expect(vigentes.map((p) => [p.id, p.nome, p.empresaId])).toEqual([
+      ['p3', 'João Silva', 'beta'],
+      ['q1', 'Maria', 'alfa'],
+    ])
+    const joao = vigentes[0]
+    expect(joao.cadeia.map((x) => x.id)).toEqual(['p1', 'p3'])
+    expect(joao.outrasPontas!.map((x) => x.id)).toEqual(['p2'])
+  })
+  it('mesma hora no aparelho: desempata pelo id (o maior vale), igual em todo aparelho', () => {
+    const a = pessoasVigentes([l('p1'), l('p2', { substitui_id: 'p1' }), l('p9', { substitui_id: 'p1' })])
+    const b = pessoasVigentes([l('p9', { substitui_id: 'p1' }), l('p2', { substitui_id: 'p1' }), l('p1')])
+    expect(a.map((p) => p.id)).toEqual(['p9'])
+    expect(b.map((p) => p.id)).toEqual(['p9'])
+  })
+  it('a correção seguinte, feita sobre a ponta que perdeu, continua a mesma pessoa', () => {
+    const v = pessoasVigentes([
+      l('p1'),
+      l('p2', { substitui_id: 'p1', criado_em_dispositivo: '2026-11-30T09:00:00Z' }),
+      l('p3', { substitui_id: 'p1', criado_em_dispositivo: '2026-11-30T09:30:00Z' }),
+      l('p4', { substitui_id: 'p2', criado_em_dispositivo: '2026-11-30T10:00:00Z' }),
+    ])
+    expect(v.map((p) => p.id)).toEqual(['p4'])
+    expect(v[0].outrasPontas!.map((x) => x.id)).toEqual(['p3'])
+  })
+})

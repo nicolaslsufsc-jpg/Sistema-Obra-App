@@ -93,6 +93,9 @@ export interface ElementoPacote {
   /** só ambiente: recortes de outros projetos (paginação de piso, impermeabilização...), chaves em `detalhes`;
    * a modulação continua em `detalhe` (projetos_ambiente.ts) */
   projetos?: string[]
+  /** só ambiente com detalhe hidrossanitário: id do ponto no detalhe → barra_id do registro neste cômodo (calculado
+   *  no pipeline, detalhe_hidro.id_do_registro) */
+  pontos_detalhe?: Record<string, string>
   /** só esquadria: id (no manifest) do ambiente em que ela fica */
   ambiente?: string
   /** só esquadria: código e classe */
@@ -165,7 +168,14 @@ export interface DetalhePacote {
   aco: boolean
   /** só recorte de projeto do ambiente: códigos das fichas em que ele aparece (sem a lista, em todas) */
   fichas?: string[]
+  /** detalhe hidrossanitário (30/11/2026, 7_instalacoes_detalhe_hidro.md): o tamanho da imagem em pixels */
+  tamanho?: [number, number]
+  /** só na planta ampliada do detalhe hidrossanitário: os pontos, nos pixels da imagem (detalhe_hidro.ts) */
+  pontos?: Record<string, PontoDoDetalhePacote>
 }
+
+/** Ponto do detalhe hidrossanitário: o ponto de instalação de sempre, mais a altura (só para mostrar). */
+export type PontoDoDetalhePacote = PontoPacote & { altura_cm?: number }
 
 export interface Manifest {
   formato: 1

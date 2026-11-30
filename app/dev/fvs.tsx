@@ -831,6 +831,50 @@ async function semearVedacao(base: Record<string, unknown>) {
   await gravarCadastro(cadastroDaPlanta(base, manifest, bin, SETOR_VED, 'vedacao', 40))
 }
 
+/** Pavimento e planta do detalhe hidrossanitário (?hidro=URL). */
+const PAV_HIDRO = 'a0000000-0000-0000-0000-0000000000f9'
+const SETOR_HIDRO = 'a1000000-0000-0000-0000-0000000000f9'
+const PLANTA_HIDRO = 'a2000000-0000-0000-0000-0000000000f9'
+const SETOR_HIDRO_AGUA = 'a1000000-0000-0000-0000-0000000000fa'
+const PLANTA_HIDRO_AGUA = 'a2000000-0000-0000-0000-0000000000fa'
+
+/**
+ * ?hidro=URL (30/11/2026, detalhe hidrossanitário do cômodo): a planta de ambientes de exemplo do pipeline
+ * (pipeline/testes/exemplos/detalhe_hidro_exe/Ambientes, obra fictícia EXE) num pavimento próprio, com as fichas de
+ * água e esgoto do exemplo (URL + "fichas.json"). O teste serve os arquivos (fvs_detalhe_hidro.e2e.test.ts).
+ */
+async function semearDetalheHidro(base: Record<string, unknown>, url: string) {
+  const raiz = url.endsWith('/') ? url : url + '/'
+  const [m, bin, fichas] = await Promise.all([
+    fetch(raiz + 'manifest.json').then((r) => r.text()),
+    fetch(raiz + 'pacote.bin').then((r) => r.blob()),
+    fetch(raiz + 'fichas.json').then((r) => r.json() as Promise<Array<{ codigo: string; titulo: string; revisao: string; aplica_a: string[]; itens: ItemFicha[] }>>),
+  ])
+  const manifest: Manifest = { ...JSON.parse(m), planta_id: PLANTA_HIDRO }
+  await guardarPacote(JSON.stringify(manifest), bin)
+  const linhas = cadastroDaPlanta(base, manifest, bin, SETOR_HIDRO, 'arquitetura', 90).map((l) =>
+    'pavimento_id' in l.linha ? { ...l, linha: { ...l.linha, pavimento_id: PAV_HIDRO } } : l,
+  )
+  linhas.unshift({ tabela: 'pavimentos', linha: { ...base, id: PAV_HIDRO, nome: `${manifest.pavimento ?? 'Térreo'} (detalhe hidro)`, ordem: 9 } })
+  fichas.forEach((f, i) => {
+    linhas.push({ tabela: 'fichas_modelo', linha: { ...base, id: uuid('f0000000', 0x70 + i), codigo: f.codigo, titulo: f.titulo, revisao: f.revisao, aplica_a: f.aplica_a, itens: f.itens } })
+  })
+  // a planta de água do modelo no mesmo pavimento (resposta 1): um ponto na cozinha (AC-01) e um no WC (AC-02), que
+  // têm detalhe e saem daqui; e um num cômodo sem detalhe (o 101-01 da outra planta de teste), que fica
+  const porNome = (n: string) => Object.entries(manifest.elementos).find(([, e]) => e.nome === n)?.[0]
+  const pontos: Record<string, PontoPacote> = {
+    'hd-1': { disciplina: 'hidro', tipo: 'ponto_agua', ponto: [50, 50], nome: 'AF COZINHA', ambiente: porNome('AC-01') },
+    'hd-2': { disciplina: 'hidro', tipo: 'registro', ponto: [150, 50], nome: 'RG WC', ambiente: porNome('AC-02') },
+    'hd-3': { disciplina: 'hidro', tipo: 'ponto_agua', ponto: [250, 50], nome: 'AF OUTRO', ambiente: uuid('e2000000', 1) },
+  }
+  const agua: Manifest = { ...manifest, planta_id: PLANTA_HIDRO_AGUA, trecho: NOME_DOS_PONTOS.hidro, elementos: {}, detalhes: {}, disciplina: 'hidro', pontos }
+  await guardarPacote(JSON.stringify(agua), bin)
+  const cad = cadastroDaPlanta(base, agua, bin, SETOR_HIDRO_AGUA, 'hidro', 92).map((l) => ('pavimento_id' in l.linha ? { ...l, linha: { ...l.linha, pavimento_id: PAV_HIDRO } } : l))
+  for (const l of cad) if (l.tabela === 'plantas') l.linha.elementos = Object.keys(pontos).length
+  linhas.push(...cad)
+  await gravarCadastro(linhas)
+}
+
 /** Planta de ambientes e fichas por ambiente de teste (entra também em bancada já usada antes). */
 async function semearAmbientes(base: Record<string, unknown>) {
   const { manifest, bin } = await pacoteDeAmbientesDeTeste()
@@ -1004,6 +1048,7 @@ async function semear() {
   const ja = new Set((await banco.registros.where('[tabela+obra_id]').equals(['plantas', OBRA]).toArray()).map((r) => r.id))
   // com ?pacote=... a bancada mostra só o pacote de verdade pedido
   if (!ja.has(PLANTA_AMB) && !params.get('pacote')) await semearAmbientes(base)
+  if (params.get('hidro') && !ja.has(PLANTA_HIDRO)) await semearDetalheHidro(base, params.get('hidro')!)
   if (!ja.has(PLANTA_VED) && params.get('vedacao') && !params.get('pacote')) await semearVedacao(base)
   if (ja.has(PLANTA)) return
   if (!params.get('pacote')) await semearHistoricoDeTeste(base)

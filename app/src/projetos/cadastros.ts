@@ -22,20 +22,26 @@ export interface Pessoa {
   quando: string
   /** todas as linhas da cadeia, da primeira à que vale */
   cadeia: Linha[]
+  /** correções da mesma pessoa que perderam para a mais nova (cadeia bifurcada sem internet): só histórico */
+  outrasPontas?: Linha[]
 }
 
 const quando = (l: Linha) => String(l.criado_em_dispositivo ?? '')
 /** A mais nova primeiro: pela hora do aparelho, depois pelo id (como a FVS faz com o nome do recinto). */
 const maisNova = (a: Linha, b: Linha) => quando(b).localeCompare(quando(a)) || b.id.localeCompare(a.id)
 
-/** As pessoas da obra: a ponta de cada cadeia (a linha que nenhuma outra substitui). */
+/**
+ * As pessoas da obra: uma por cadeia. A cadeia pode bifurcar (dois gestores sem internet corrigem a mesma
+ * pessoa; o servidor aceita as duas, 30/11/2026): vale a ponta mais nova (criado_em_dispositivo, depois id),
+ * como nas correções de empresa e de entrega; a outra ponta fica em `outrasPontas` (histórico). Cadeia com
+ * dado ruim (aponta para si ou em círculo) termina: cada linha é visitada uma vez.
+ */
 export function pessoasVigentes(linhas: readonly Linha[]): Pessoa[] {
   const vivas = linhas.filter((l) => !l.apagado)
   const porId = new Map(vivas.map((l) => [l.id, l]))
   const substituidas = new Set(vivas.filter((l) => l.substitui_id).map((l) => String(l.substitui_id)))
-  const saida: Pessoa[] = []
-  for (const l of vivas) {
-    if (substituidas.has(l.id)) continue
+  /** o caminho de uma ponta até a primeira linha, da primeira à ponta */
+  const subir = (l: Linha): Linha[] => {
     const cadeia: Linha[] = [l]
     const vistos = new Set([l.id])
     let atual = l
@@ -44,6 +50,22 @@ export function pessoasVigentes(linhas: readonly Linha[]): Pessoa[] {
       vistos.add(atual.id)
       cadeia.unshift(atual)
     }
+    return cadeia
+  }
+  // pontas da mesma pessoa = mesma primeira linha da cadeia
+  const porPessoa = new Map<string, Linha[][]>()
+  for (const l of vivas) {
+    if (substituidas.has(l.id)) continue
+    const cadeia = subir(l)
+    const k = cadeia[0].id
+    porPessoa.set(k, [...(porPessoa.get(k) ?? []), cadeia])
+  }
+  const saida: Pessoa[] = []
+  for (const cadeias of porPessoa.values()) {
+    cadeias.sort((x, y) => maisNova(x[x.length - 1], y[y.length - 1]))
+    const [cadeia, ...outras] = cadeias
+    const l = cadeia[cadeia.length - 1]
+    const naCadeia = new Set(cadeia.map((x) => x.id))
     saida.push({
       id: l.id,
       empresaId: String(l.empresa_id),
@@ -52,6 +74,7 @@ export function pessoasVigentes(linhas: readonly Linha[]): Pessoa[] {
       usuarioId: String(l.usuario_id ?? ''),
       quando: quando(l),
       cadeia,
+      outrasPontas: outras.flatMap((c) => c.filter((x) => !naCadeia.has(x.id))),
     })
   }
   return saida.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))

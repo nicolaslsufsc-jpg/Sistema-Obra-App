@@ -199,8 +199,9 @@ isométrico a 1,6 px/pt (`"escala_iso": 1.6`; o isométrico é só para ver), We
 
 1. **Pipeline (frente 20, feito em 29/11):** recorte, ligação pelo nome, pontos, `tamanho`, `pontos_detalhe`, casas
    deitadas, pacote de exemplo EXE e `--so-gerar` do pilotis e do mezanino. Falta: a ligação pela posição.
-2. **App (FVS-3):** a planta pequena do detalhe com os pontos, gravando como o ponto de instalação; testes de tela com
-   o pacote de exemplo.
+2. **App (feito em 30/11, atrás da chave `DETALHE_HIDRO_LIGADO`):** a planta ampliada do detalhe com os pontos, gravando
+   como o ponto de instalação, e a troca dos pontos do modelo pelos do detalhe; testes de tela com o pacote de exemplo.
+   Regra em [1_fvs.md](1_fvs.md).
 3. **Fichas de verdade:** as do PC usam por enquanto, provisórias, a ficha de redes e a de alvenaria, à espera das
    respostas do Nicolas; o item com `"pontos": "hidro"` / `"sanitario"` entra na ficha.
 4. **Envio:** a planta de ambientes do pavimento, de novo, pelo `enviar_pacote`, numa janela com o vigia desligado.

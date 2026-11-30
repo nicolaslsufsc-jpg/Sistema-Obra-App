@@ -158,10 +158,7 @@ select teste.deve_falhar($$
   insert into public.distribuicao_correcoes (id, obra_id, entrega_id, anulada, motivo, substitui_id, dispositivo_id, criado_em_dispositivo) values
     ('f8000000-0000-0000-0000-000000000013', '11111111-1111-1111-1111-111111111111', 'f1000000-0000-0000-0000-000000000001', true, 'a', 'f8000000-0000-0000-0000-000000000013', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now())
 $$, '23514', 'distribuicao_correcoes: a correção não substitui a si mesma');
-select teste.deve_falhar($$
-  insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, dispositivo_id, criado_em_dispositivo) values
-    ('f6000000-0000-0000-0000-000000000011', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'Outro', 'f6000000-0000-0000-0000-000000000001', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now())
-$$, '23514', 'pessoas_obra: a linha que já foi corrigida não se corrige de novo (a pessoa não vira duas)');
+
 select teste.deve_falhar($$
   insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, dispositivo_id, criado_em_dispositivo) values
     ('f6000000-0000-0000-0000-000000000012', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'X', 'f6000000-0000-0000-0000-000000000013', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now()),
@@ -171,6 +168,33 @@ $$, '23514', 'pessoas_obra: cadeia em círculo é recusada');
 insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, motivo, dispositivo_id, criado_em_dispositivo) values
   ('f6000000-0000-0000-0000-000000000014', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'João', 'f6000000-0000-0000-0000-000000000004', 'voltou', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now());
 select teste.ok(true, 'pessoas_obra: a linha que vale (a ponta) se corrige, inclusive mudando de empresa');
+rollback;
+
+-- 30/11 (20261130100000): dois gestores sem internet corrigem a mesma pessoa; no envio, as duas entram
+-- (o app fica com a mais nova). d1 vira gestor da obra 1 só dentro deste bloco.
+begin;
+set constraints all immediate;
+reset role;
+update public.acessos set papel = 'gestor'
+ where usuario_id = '00000000-0000-0000-0000-0000000000d1' and obra_id = '11111111-1111-1111-1111-111111111111';
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, motivo, dispositivo_id, criado_em_dispositivo) values
+  ('f6000000-0000-0000-0000-000000000031', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000002', 'João B', 'f6000000-0000-0000-0000-000000000004', 'PC 1', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now());
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d1';
+insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, motivo, dispositivo_id, criado_em_dispositivo) values
+  ('f6000000-0000-0000-0000-000000000032', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'João A', 'f6000000-0000-0000-0000-000000000004', 'PC 2', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now());
+select teste.ok((select count(*) from public.pessoas_obra where substitui_id = 'f6000000-0000-0000-0000-000000000004') = 2,
+  'pessoas_obra: dois gestores corrigem a mesma pessoa e as duas correções entram');
+select teste.deve_falhar($$
+  insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, dispositivo_id, criado_em_dispositivo) values
+    ('f6000000-0000-0000-0000-000000000033', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'X', 'f6000000-0000-0000-0000-000000000034', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now()),
+    ('f6000000-0000-0000-0000-000000000034', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'Y', 'f6000000-0000-0000-0000-000000000033', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now())
+$$, '23514', 'pessoas_obra: com a bifurcação aceita, o círculo continua recusado');
+select teste.deve_falhar($$
+  insert into public.pessoas_obra (id, obra_id, empresa_id, nome, substitui_id, dispositivo_id, criado_em_dispositivo) values
+    ('f6000000-0000-0000-0000-000000000035', '11111111-1111-1111-1111-111111111111', 'e1000000-0000-0000-0000-000000000001', 'Z', 'f6000000-0000-0000-0000-0000000000ff', 'dddddddd-dddd-dddd-dddd-dddddddddddd', now())
+$$, '23503', 'pessoas_obra: a pessoa corrigida tem que existir na obra');
 rollback;
 
 -- outra obra: d1 vira gestor da obra 2 só dentro deste bloco (desfeito no fim)

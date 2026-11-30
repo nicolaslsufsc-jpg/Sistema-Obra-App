@@ -149,6 +149,32 @@ class TestRestauracaoInteira(unittest.TestCase):
         self.assertIn(f"  FALTA no backup: {OBRA}/fvs/sumiu.jpg", linhas)
         self.assertEqual(problemas, ["EXE: 1 arquivo(s) faltando e 0 diferente(s)"])
 
+    def test_correcoes_do_relogio_voltam_e_aparecem_no_relatorio(self):
+        correcao = {"id": "c1000000-0000-0000-0000-0000000000a1", "tabela": "diario_efetivo",
+                    "registro_id": "e0000000-0000-0000-0000-0000000000e1", "obra_id": OBRA, "usuario_id": PESSOA,
+                    "dispositivo_id": "00000000-0000-0000-0000-000000000000", "hora_do_aparelho": "2026-11-21T09:00:00+00:00",
+                    "desvio_segundos": 3600.0, "hora_corrigida": "2026-11-21T10:00:00+00:00",
+                    "recebido_em": "2026-11-21T10:00:01+00:00"}
+        with zipfile.ZipFile(self.zip, "a") as z:
+            z.writestr("correcoes_relogio/correcoes_relogio.json", json.dumps([correcao]))
+            z.writestr("correcoes_relogio/restaurar_correcoes_relogio.sql", rb.bk.sql_das_correcoes([correcao]))
+        pasta_zip = self._restaurar()
+        linhas, problemas = rb.conferir(self.banco, pasta_zip, self.zip)
+        self.assertEqual(problemas, [], "\n".join(linhas))
+        self.assertIn("Correções do relógio: 1 no backup, 1 restaurada(s) (hora que o aparelho mandou).", linhas)
+        conn = self.banco.conectar()
+        try:
+            hora, desvio = conn.execute("select hora_do_aparelho, desvio_segundos from nucleo.correcoes_relogio").fetchone()
+        finally:
+            conn.close()
+        import datetime as dt
+        self.assertEqual((hora, desvio), (dt.datetime(2026, 11, 21, 9, tzinfo=dt.timezone.utc), 3600.0))
+
+    def test_backup_sem_correcoes_do_relogio_diz_no_relatorio(self):
+        pasta_zip = self._restaurar()
+        linhas, _ = rb.conferir(self.banco, pasta_zip, self.zip)
+        self.assertIn("Correções do relógio: não estão neste backup (servidor sem a função, ou backup antigo).", linhas)
+
     def test_conta_volta_com_o_email_e_os_pedidos_do_projetos_entram(self):
         pasta = next(self.zip.parent.parent.glob("export/*/"))
         obra = {"id": OBRA, "codigo": "EXE", "nome": "Obra Exemplo", "empresa": None, "criado_por": None,

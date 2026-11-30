@@ -24,9 +24,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      # Nomes de obra e de empresa que não podem ir no site (fora do repositório, como segredo).
-      # Sem o segredo, o build para no GitHub: ver app/sem_dados_de_obra.ts.
-      NOMES_PROIBIDOS: ${{ secrets.NOMES_PROIBIDOS }}
       # Versões fixas do que se baixa a cada rodada; a chave do cache usa as mesmas. Trocar a do
       # PostgREST também em supabase/testes/baixar_postgrest.py (PADRAO).
       PGRST_VERSAO: v13.0.7
@@ -71,11 +68,18 @@ jobs:
       - name: Compilação do app
         working-directory: app
         run: npm run build
+        # Nomes de obra e de empresa que não podem ir no site (segredo; ver app/sem_dados_de_obra.ts). Só nos
+        # passos que compilam o app ou conferem o site compilado, não no job inteiro (revisor, 30/11/2026):
+        # npm ci, instalação do Playwright e download do PostgREST rodam código de fora e não precisam dele.
+        env:
+          NOMES_PROIBIDOS: ${{ secrets.NOMES_PROIBIDOS }}
 
       # Os galhos de sistema oficial (app/src/integracoes/*/, pipeline/integracoes/*/) têm de sair sem
       # quebrar nada: numa cópia sem eles, build, testes e uma varredura do nome (docs/modulos/integracoes.md).
       - name: Sem integrações (galhos apagados numa cópia)
         run: python3 supabase/testes/sem_integracoes.py
+        env:
+          NOMES_PROIBIDOS: ${{ secrets.NOMES_PROIBIDOS }}
 
       - name: Navegador para os testes de tela
         working-directory: app
@@ -88,3 +92,5 @@ jobs:
 
       - name: App contra PostgREST de verdade, exportação e telas
         run: E2E=1 bash supabase/testes/rodar_integracao.sh
+        env:
+          NOMES_PROIBIDOS: ${{ secrets.NOMES_PROIBIDOS }}

@@ -28,6 +28,10 @@ CONVITE = {"id": "c0000000-0000-0000-0000-0000000000c1", "obra_id": OBRA, "nome"
            "papel": "campo", "usuario_id": None, "aceito_em": None, "criado_por": "00000000-0000-0000-0000-00000000dead",
            "criado_em": "2026-11-21T09:00:00+00:00", "apagado": False}
 OUTRA_OBRA = "44444444-4444-4444-4444-444444444444"
+CORRECAO = {"id": "c1000000-0000-0000-0000-0000000000a1", "tabela": "diario_efetivo",
+            "registro_id": "e0000000-0000-0000-0000-0000000000e1", "obra_id": OBRA, "usuario_id": PESSOA,
+            "dispositivo_id": "00000000-0000-0000-0000-000000000000", "hora_do_aparelho": "2026-11-21T09:00:00+00:00",
+            "desvio_segundos": 3600.0, "hora_corrigida": "2026-11-21T10:00:00+00:00", "recebido_em": "2026-11-21T10:00:01+00:00"}
 
 
 def tem_postgres_portatil() -> bool:
@@ -119,7 +123,15 @@ class ServidorDeMentira:
     def __init__(self, url, chave):
         self.url, self.refresh_token, self.renovacoes = url, "velho", 0
 
-    def pedir(self, metodo, caminho, *a, **k):
+    correcoes = None  # None = o servidor ainda não tem a função das correções do relógio (404)
+
+    def pedir(self, metodo, caminho, corpo=None, *a, **k):
+        if caminho == "/rest/v1/rpc/correcoes_relogio_para_backup":
+            if self.correcoes is None:
+                return (404, b'{"code":"PGRST202"}')
+            depois, limite = corpo["p_depois"], corpo["p_limite"]
+            pagina = sorted((c for c in self.correcoes if depois is None or c["id"] > depois), key=lambda c: c["id"])[:limite]
+            return (200, json.dumps(pagina).encode("utf-8"))
         assert caminho.startswith("/rest/v1/convites"), caminho
         return (404, b'{"code":"PGRST205"}') if self.convites is None else (200, b"[]")
 
@@ -197,6 +209,43 @@ class TestBackupInteiro(unittest.TestCase):
                 self.assertIn("convites/restaurar_convites.sql", z.namelist())
             self.assertEqual([c["id"] for c in convites], [CONVITE["id"]])  # só os das obras do backup
 
+    def test_correcoes_do_relogio_das_obras_do_backup_entram_no_zip_em_paginas(self):
+        with tempfile.TemporaryDirectory() as t:
+            destino = pathlib.Path(t) / "Backup"
+
+            def exportar(args, situacao, sb=None, usuario=None):
+                situacao["final"] = pasta_exportada(pathlib.Path(args.saida))
+                return 0
+
+            # 3 da obra do backup e 1 de outra; páginas de 2 (para passar pela paginação)
+            correcoes = [dict(CORRECAO, id=f"c1000000-0000-0000-0000-0000000000a{n}") for n in range(1, 4)]
+            correcoes.append(dict(CORRECAO, id="c1000000-0000-0000-0000-0000000000b1", obra_id=OUTRA_OBRA))
+
+            class ComCorrecoes(ServidorDeMentira):
+                pass
+            ComCorrecoes.correcoes = correcoes
+
+            with mock.patch.object(bk.exp, "Supabase", ComCorrecoes), mock.patch.object(bk.exp, "exportar", exportar),                     mock.patch.object(bk, "PAGINA_CORRECOES", 2),                     mock.patch.object(bk.sessao_local, "carregar_sessao", return_value={"refresh_token": "velho"}),                     mock.patch.object(bk.sessao_local, "guardar_sessao"):
+                bk.main(["--destino", str(destino), "--sem-conferir"])
+            with zipfile.ZipFile(bk.backups_na_pasta(destino)[-1]) as z:
+                no_zip = json.loads(z.read("correcoes_relogio/correcoes_relogio.json"))
+                sql = z.read("correcoes_relogio/restaurar_correcoes_relogio.sql").decode("utf-8")
+            self.assertEqual([c["id"] for c in no_zip], [c["id"] for c in correcoes[:3]])  # só os das obras do backup
+            self.assertIn("insert into nucleo.correcoes_relogio", sql)
+
+    def test_servidor_sem_a_funcao_das_correcoes_nao_poe_a_pasta(self):
+        with tempfile.TemporaryDirectory() as t:
+            destino = pathlib.Path(t) / "Backup"
+
+            def exportar(args, situacao, sb=None, usuario=None):
+                situacao["final"] = pasta_exportada(pathlib.Path(args.saida))
+                return 0
+
+            with mock.patch.object(bk.exp, "Supabase", ServidorDeMentira), mock.patch.object(bk.exp, "exportar", exportar),                     mock.patch.object(bk.sessao_local, "carregar_sessao", return_value={"refresh_token": "velho"}),                     mock.patch.object(bk.sessao_local, "guardar_sessao"):
+                bk.main(["--destino", str(destino), "--sem-conferir"])
+            with zipfile.ZipFile(bk.backups_na_pasta(destino)[-1]) as z:
+                self.assertFalse(any(n.startswith("correcoes_relogio/") for n in z.namelist()))
+
     def test_copia_que_falha_vira_aviso_e_o_backup_do_pc_fica(self):
         with tempfile.TemporaryDirectory() as t:
             final = pathlib.Path(t) / "backup_2026-11-21_1230.zip"
@@ -256,6 +305,22 @@ class TestConferencia(unittest.TestCase):
             esperado = "convites: 1 restaurado(s) e conferido(s)" if tem_migracao else \
                 "convites: 1 no zip, não conferidos (a migração dos convites não está neste repositório)"
             self.assertEqual(feito, ["EXE: 4 linha(s) restaurada(s) e conferida(s)", esperado])
+
+    def test_correcoes_do_relogio_restauram_depois_das_obras(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            zipado = self._zip(t)
+            outra = dict(CORRECAO, id="c1000000-0000-0000-0000-0000000000b1", obra_id=OUTRA_OBRA)  # obra fora do backup
+            pasta = t / "correcoes_relogio"
+            pasta.mkdir()
+            (pasta / "correcoes_relogio.json").write_text(json.dumps([CORRECAO]), encoding="utf-8")
+            (pasta / "restaurar_correcoes_relogio.sql").write_text(bk.sql_das_correcoes([CORRECAO, outra]), encoding="utf-8")
+            with zipfile.ZipFile(zipado, "a") as z:
+                for arq in pasta.iterdir():
+                    z.write(arq, f"correcoes_relogio/{arq.name}")
+            feito = bk.conferir_zip(zipado)
+            self.assertEqual(feito, ["EXE: 4 linha(s) restaurada(s) e conferida(s)",
+                                     "correções do relógio: 1 restaurada(s) e conferida(s)"])
 
     def test_confere_mesmo_com_os_testes_do_banco_ocupando_a_porta_deles(self):
         import socket  # noqa: PLC0415

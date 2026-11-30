@@ -5,6 +5,14 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
 
+## 30/11/2026: detalhe hidrossanitário do cômodo (respostas do Nicolas, pelo Professor)
+
+- **Depois (30/11 manhã, pedido do Professor):** o voltar do Android fecha só o detalhe (camada "sobre" do `usarCamadas`; a imagem ampliada por cima dele sai primeiro), e o painel do cômodo fica aberto. Com a caixa do errado aberta o ponto fica "em edição" e sai da conta do topo até o Confirmar; o Cancelar volta ao OK de antes. Teste de tela novo (voltar) e o de 375 px conferindo o "em edição" e o Cancelar; teste de unidade da conta.
+- **Conserto do PR #85 (30/11):** no aparelho lento, a planta de instalações mostrava por um instante os pontos que saem para o detalhe (os pacotes de ambientes ainda em leitura) e o topo contava 3 em vez de 1; um toque nesse instante gravava o ponto. Agora a planta não mostra pontos nem a conta até terminar a leitura. O teste de 375 esperava a tela, e não o 4º registro gravado: agora espera o registro.
+- Tela `TelaDetalheHidro.tsx` e conta `detalhe_hidro.ts`, atrás da chave `DETALHE_HIDRO_LIGADO` (build de testes). No `TelaPlanta.tsx`, só o botão no painel do cômodo, o `import` e a troca dos pontos do modelo pelos do detalhe (resposta 1). No `TelaInicio.tsx`, a mesma troca no "x de y pontos OK". Tipos novos no pacote: `tamanho`, `pontos` (com `altura_cm`) no detalhe e `pontos_detalhe` no ambiente (`pacote.ts`). Regra em [1_fvs.md](1_fvs.md).
+- Bancada: `?hidro=URL` põe a planta de ambientes de exemplo do pipeline (`pipeline/testes/exemplos/detalhe_hidro_exe`) num pavimento próprio, com as fichas de água e esgoto do exemplo e uma planta de água do modelo com dois pontos em cômodos com detalhe e um fora.
+- Testes: `detalhe_hidro.test.ts` (6, com o pacote de exemplo) e `fvs_detalhe_hidro.e2e.test.ts` (5: 375 com OK, errado com observação e tirar e o registro conferido; tablet no esgoto; 1280 com o mouse; a troca dos pontos com e sem a chave; sem a chave, sem botão). Prints em `03_Sistema_Obra_Gestao\Frontend\hidro_detalhe_2026-11-30\`.
+
 ## 29/11/2026 (fim da tarde): FVS no computador gravando (respostas do Nicolas, pelo Professor)
 
 - Branch `fvs/pc-gravando-29-11`, saída da `trabalho` (48d6dca). Um commit por pedaço, sem push.

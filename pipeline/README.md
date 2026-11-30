@@ -45,7 +45,7 @@ py pipeline/projetos/importar_lista.py EXE --pasta "C:\...\Exportacoes_Sistema_O
 py pipeline/projetos/importar_lista.py EXE --csv "C:\...\05_revisoes_vigentes_autodoc_2026-11-03.csv" --oficial
 ```
 
-Servidor (desde 29/11/2026): sem `--url` nem `--oficial` o script para. `--url` só aceita o servidor de testes. `--oficial` grava no servidor da obra e pede para digitar o endereço dele; numa rodada agendada (`--sem-perguntar`), `--oficial --confirmo-oficial <host do servidor da obra>`. O mesmo vale para `publicar_planta.py`, `publicar_fichas.py`, `publicar_historico.py` e `publicar_demo.py`.
+Servidor (desde 29/11/2026): sem `--url` nem `--oficial` o script para. `--url` só aceita o servidor de testes. `--oficial` grava no servidor da obra e pede para digitar o endereço dele; numa rodada agendada (`--sem-perguntar`), `--oficial --confirmo-oficial <host do servidor da obra>`. O mesmo vale para `publicar_planta.py`, `publicar_fichas.py`, `publicar_historico.py`, `publicar_demo.py` e, desde 30/11, para o publicador de leitura de cada integração de sistema oficial (`pipeline/integracoes/*/publicar_leitura.py`; também no `--so-conferir`, que lê do servidor; `--empresa-autorizou` segue exigido).
 
 Com `--pasta`, usa o CSV mais novo com esse nome; se não for de hoje, para (ou `--aceitar-antiga`). Na primeira vez pede o e-mail e o código do app. Com `--sem-perguntar` o script nunca pergunta nada, para rodar agendado.
 

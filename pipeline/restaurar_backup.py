@@ -202,6 +202,12 @@ def restaurar(banco: Banco, pasta_zip: pathlib.Path, repo: pathlib.Path = REPO) 
                 banco.r.rodar_arquivo(conn, str(convites), {})
             except SystemExit as e:
                 raise ErroRestauracao("o restaurar_convites.sql falhou (erro acima)") from e
+        correcoes = pasta_zip / bk.PASTA_CORRECOES / "restaurar_correcoes_relogio.sql"
+        if correcoes.exists() and conn.execute("select to_regclass('nucleo.correcoes_relogio') is not null").fetchone()[0]:
+            try:
+                banco.r.rodar_arquivo(conn, str(correcoes), {})
+            except SystemExit as e:
+                raise ErroRestauracao("o restaurar_correcoes_relogio.sql falhou (erro acima)") from e
     finally:
         conn.close()
 
@@ -291,6 +297,7 @@ def conferir(banco: Banco, pasta_zip: pathlib.Path, caminho_zip: pathlib.Path) -
                 problemas.append(f"{codigo}: aviso da exportação: {aviso}")
                 linhas.append(f"  AVISO da exportação: {aviso}")
             linhas.append("")
+        linhas += _correcoes_do_relogio(conn, pasta_zip, problemas)
         linhas += _fora_do_backup(conn, no_backup, pasta_zip)
         linhas += _contas(conn)
     finally:
@@ -343,6 +350,23 @@ def _conferir_arquivos(conn, pasta_obra: pathlib.Path, obra: str, codigo: str, p
     if sobra.exists():
         saida.append(f"  Há {sum(1 for p in sobra.rglob('*') if p.is_file())} arquivo(s) do servidor sem linha na tabela arquivos (pasta _sem_registro).")
     return saida
+
+
+def _correcoes_do_relogio(conn, pasta_zip: pathlib.Path, problemas: list[str]) -> list[str]:
+    """As correções do relógio (hora que o aparelho mandou quando o servidor corrigiu): quantas voltaram."""
+    arq = pasta_zip / bk.PASTA_CORRECOES / "correcoes_relogio.json"
+    if not arq.exists():
+        return ["Correções do relógio: não estão neste backup (servidor sem a função, ou backup antigo).", ""]
+    correcoes = json.loads(arq.read_text(encoding="utf-8"))
+    if not conn.execute("select to_regclass('nucleo.correcoes_relogio') is not null").fetchone()[0]:
+        problemas.append(f"correções do relógio: {len(correcoes)} no backup, e este repositório não tem a tabela")
+        return [f"Correções do relógio: {len(correcoes)} no backup, NÃO restauradas (a migração não está neste repositório).", ""]
+    ids = [c["id"] for c in correcoes]
+    achadas = conn.execute("select count(*) from nucleo.correcoes_relogio where id = any(%s::uuid[])", [ids]).fetchone()[0]
+    if achadas != len(correcoes):
+        problemas.append(f"correções do relógio: {len(correcoes)} no backup, {achadas} restauradas")
+        return [f"Correções do relógio: DIFERENTE: {len(correcoes)} no backup, {achadas} restauradas.", ""]
+    return [f"Correções do relógio: {len(correcoes)} no backup, {achadas} restaurada(s) (hora que o aparelho mandou).", ""]
 
 
 def _fora_do_backup(conn, no_backup: set[str], pasta_zip: pathlib.Path) -> list[str]:

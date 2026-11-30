@@ -85,6 +85,13 @@ export function contarFilaDaObra(banco: BancoLocal, usuario: UsuarioLocal, obra:
   return banco.fila.where('obra_id').equals(obra.id).filter((i) => i.usuario_id === usuario.id).count()
 }
 
+export interface OpcoesDaRestauracao {
+  /** A obra como o login a conhece (com o papel dele); sem ela, vale a do arquivo (modo sem conta). */
+  obra?: ObraLocal
+  /** Não traz as fichas do arquivo (com conta, as fichas vêm do servidor). */
+  semFichas?: boolean
+}
+
 /**
  * Repõe a fila no aparelho, no usuário atual. Item cujo registro já existe aqui é "repetido".
  * Nada é apagado. A obra do arquivo entra na lista do aparelho e vira a atual.
@@ -94,16 +101,22 @@ export async function aplicarSalvamento(
   banco: BancoLocal,
   s: Salvamento,
   usuarioAtual: UsuarioLocal,
+  opcoes: OpcoesDaRestauracao = {},
 ): Promise<{ novos: number; repetidos: number }> {
   const conteudoPorId = new Map(s.conteudos.map((c) => [c.id, c.base64]))
+  // com conta (copia_fila.ts): a obra é a da lista do login (o papel do arquivo não vale)
+  const obra = opcoes.obra ?? s.obra
   let novos = 0
   let repetidos = 0
   await banco.transaction('rw', banco.registros, banco.fila, banco.conteudos, banco.meta, async () => {
-    for (const f of s.fichas ?? []) {
+    // com conta, a ficha vem do servidor: a do arquivo não entra
+    for (const f of opcoes.semFichas ? [] : (s.fichas ?? [])) {
       if (!ehFicha(f) || (await banco.registros.get([TABELA_DE_FICHAS, f.id]))) continue
       await banco.registros.put({ tabela: TABELA_DE_FICHAS, id: f.id, obra_id: f.obra_id, linha: f, pendente: 0 })
     }
     for (const item of s.itens) {
+      // registro de outra obra que não a do arquivo: o arquivo foi mexido; não entra
+      if (item.obra_id !== obra.id) continue
       if (await banco.registros.get([item.tabela, item.id])) {
         repetidos++
         continue
@@ -127,9 +140,9 @@ export async function aplicarSalvamento(
       novos++
     }
     const obras = (await banco.lerMeta<ObraLocal[]>('obras')) ?? []
-    if (!obras.some((o) => o.id === s.obra.id)) await banco.gravarMeta('obras', [...obras, s.obra])
+    if (!obras.some((o) => o.id === obra.id)) await banco.gravarMeta('obras', [...obras, obra])
     // A obra aberta continua aberta; só vira atual se não havia nenhuma.
-    if (!(await banco.lerMeta<string>('obra_atual'))) await banco.gravarMeta('obra_atual', s.obra.id)
+    if (!(await banco.lerMeta<string>('obra_atual'))) await banco.gravarMeta('obra_atual', obra.id)
   })
   return { novos, repetidos }
 }

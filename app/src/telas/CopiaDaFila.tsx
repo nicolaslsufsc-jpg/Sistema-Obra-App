@@ -3,8 +3,8 @@
 // - RestaurarCopia: dentro de "Este aparelho", traz a cópia de volta para a fila (só a da própria pessoa).
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { banco } from '../nucleo/servicos'
-import { filaParada, podeRestaurar } from '../nucleo/copia_fila'
-import { aplicarSalvamento, desempacotar } from '../nucleo/salvamento'
+import { filaParada, restaurarCopiaComConta } from '../nucleo/copia_fila'
+import { desempacotar } from '../nucleo/salvamento'
 import type { ObraLocal, UsuarioLocal } from '../nucleo/conta'
 import { salvarArquivoDaObra } from './faixa_local'
 
@@ -26,6 +26,9 @@ export function AvisoFilaParada({ usuario, obra, pendentes }: { usuario: Usuario
       <p>
         {n} envio desde {quando(parada.desde)}. Eles só existem neste aparelho: se os dados do navegador forem apagados, se perdem. Guarde uma
         cópia (arquivo .obra) até a internet voltar.
+      </p>
+      <p class="discreto" data-testid="fila-parada-cuidado">
+        O arquivo leva as fotos e o seu e-mail: guarde com você e não mande por grupo.
       </p>
       {mensagem && <p role="status">{mensagem}</p>}
       <div class="acoes-linha">
@@ -62,12 +65,13 @@ export function RestaurarCopia({ usuario, aoRestaurar }: { usuario: UsuarioLocal
     setMensagem('')
     try {
       const salvo = await desempacotar(arquivo)
-      const recusa = podeRestaurar(salvo, usuario, await banco.lerMeta<string>('usuario_local_id'))
-      if (recusa) {
-        setMensagem(recusa)
+      // só obra da conta, sem papel nem fichas do arquivo, registros todos da mesma pessoa (copia_fila.ts)
+      const obras = (await banco.lerMeta<ObraLocal[]>('obras')) ?? []
+      const r = await restaurarCopiaComConta(banco, salvo, usuario, obras, await banco.lerMeta<string>('usuario_local_id'))
+      if ('recusa' in r) {
+        setMensagem(r.recusa)
         return
       }
-      const r = await aplicarSalvamento(banco, salvo, usuario)
       setMensagem(
         `${r.novos} ${r.novos === 1 ? 'registro voltou' : 'registros voltaram'} para a fila de envio, ${r.repetidos} já ${r.repetidos === 1 ? 'estava' : 'estavam'} aqui.`,
       )

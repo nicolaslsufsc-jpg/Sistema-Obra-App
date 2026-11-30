@@ -13,6 +13,11 @@ NÃO acessa o Construpoint: lê os arquivos da pasta (leitura.py diz quais) e gr
 As fichas modelo do servidor não mudam (publicar_fichas.py continua sendo o caminho delas).
 Publicar de novo não duplica: os ids saem dos ids de lá e o que já existe fica como está.
 Login igual ao do app (gestor da obra). Sem chave secreta. Registro de obra real só com --empresa-autorizou.
+
+Servidor (30/11/2026, como os outros scripts que gravam, destino_seguro): sem padrão. --url é só o servidor de
+testes; o servidor da obra (oficial) só com --oficial (pede para digitar o endereço) ou --oficial
+--confirmo-oficial <host exato>, e só com a aprovação do Nicolas dada na hora. Vale também para o --so-conferir,
+que lê do servidor. --com-locais continua só no de testes. --empresa-autorizou segue exigido além disso.
 """
 
 from __future__ import annotations
@@ -85,7 +90,8 @@ def linha_importacao(obra: str, lido_em: str, contagens: dict) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from exportar_obra import CHAVE_PADRAO, URL_PADRAO, ErroExportacao, Supabase
+    import destino_seguro
+    from exportar_obra import CHAVE_PADRAO, ErroExportacao, Supabase
 
     ap = argparse.ArgumentParser(description="Publica no servidor uma leitura completa do Construpoint já salva no PC.")
     ap.add_argument("pasta", help="pasta da leitura (cp_locais.json, cp_mapa_fvs.json, cp_fvs_inspecoes.json, cp_fvs_verificacoes.json)")
@@ -96,21 +102,18 @@ def main(argv: list[str] | None = None) -> int:
                     help="publica também as verificações das fichas que só têm local (por enquanto só fora do servidor da obra)")
     ap.add_argument("--empresa-autorizou", action="store_true", help="obrigatório para gravar registros de obra real")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url (só testes), --oficial, --confirmo-oficial (30/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     codigos = [c.strip() for c in args.fichas_com_peca.split(",") if c.strip()]
     ic.FICHA_DO_TIPO.update(dict(zip(("P", "V"), codigos)))
     obra = args.obra.upper()
     try:
-        if args.com_locais and not args.so_conferir:
-            # só o servidor de testes: lista de permitidos (destino_seguro, 29/11/2026), e conecta na URL conferida
-            import destino_seguro
-
-            try:
-                args.url = destino_seguro.conferir_destino(args.url)
-            except destino_seguro.DestinoRecusado as e:
-                raise ic.ErroImportacao(f"--com-locais ainda não grava no servidor da obra: só no de testes (--url), até o Nicolas liberar ({e}).") from e
+        if args.com_locais and args.oficial and not args.so_conferir:
+            raise ic.ErroImportacao("--com-locais ainda não grava no servidor da obra: só no de testes (--url), até o Nicolas liberar.")
+        # antes de qualquer conexão (também no --so-conferir, que lê do servidor): sem destino, para; o de testes
+        # pela lista de permitidos; o oficial só com --oficial e a confirmação. Conecta na URL conferida.
+        args.url = destino_seguro.escolher_destino(args)
         if obra != "TESTE" and not args.so_conferir and not args.empresa_autorizou:
             raise ic.ErroImportacao(f"registros da {obra} só sobem com --empresa-autorizou.")
         dados = leitura.ler_pasta(pathlib.Path(args.pasta))
@@ -142,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         lido_em = dados.get("lido_em") or dt.datetime.now(dt.timezone.utc).isoformat()
         enviar(sb, base, "importacoes", [linha_importacao(obra, lido_em, contagens)])
         print("Pronto. Quem abrir o app recebe na próxima sincronização.")
-    except (ic.ErroImportacao, ErroExportacao, FileNotFoundError, KeyError) as e:
+    except (ic.ErroImportacao, ErroExportacao, FileNotFoundError, KeyError, destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     return 0

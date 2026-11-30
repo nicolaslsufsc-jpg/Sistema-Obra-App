@@ -165,6 +165,48 @@ class TestLeitura(unittest.TestCase):
                                       f"https://{D.PERMITIDOS[0]}"]), 1)  # passou da trava e parou na pasta de mentira
             self.assertEqual(len(lidas), 1)
 
+    def test_servidor_so_com_destino_explicito(self):
+        """30/11 (achado do revisor): sem padrão oficial. Sem destino para; o oficial por --url é recusado; --oficial
+        sem confirmação para; o de testes passa. Tudo antes de ler a pasta e antes de conectar."""
+        import contextlib
+        import io
+        from unittest import mock
+
+        import destino_seguro as D
+        import exportar_obra
+
+        of, testes = D.OFICIAL, f"https://{D.PERMITIDOS[0]}"
+        lidas = []
+
+        def ler(pasta):
+            lidas.append(pasta)
+            raise FileNotFoundError("pasta de teste")
+
+        def rodar(*extra):
+            with mock.patch.object(pl.leitura, "ler_pasta", ler), \
+                    mock.patch.object(exportar_obra, "Supabase", side_effect=AssertionError("não podia conectar")), \
+                    mock.patch("builtins.input", side_effect=EOFError), contextlib.redirect_stdout(io.StringIO()):
+                return pl.main(["p", "--obra", "EXE", "--empresa-autorizou", *extra])
+
+        recusados = [(), ("--so-conferir",), ("--url", f"https://{of}"), ("--url", exportar_obra.URL_PADRAO),
+                     ("--so-conferir", "--url", f"https://{of}"), ("--oficial",), ("--oficial", "--confirmo-oficial", "sim"),
+                     ("--oficial", "--confirmo-oficial", of.upper()), ("--url", testes, "--confirmo-oficial", of),
+                     ("--oficial", "--url", testes, "--confirmo-oficial", of),
+                     ("--com-locais", "--oficial", "--confirmo-oficial", of)]
+        for extra in recusados:
+            self.assertEqual(rodar(*extra), 1, extra)
+        self.assertEqual(lidas, [])
+        # o de testes passa da trava (e para na pasta de mentira), também no --so-conferir e com --com-locais
+        for extra in (("--url", testes), ("--so-conferir", "--url", testes), ("--com-locais", "--url", testes)):
+            self.assertEqual(rodar(*extra), 1, extra)
+        self.assertEqual(len(lidas), 3)
+        # o oficial com a confirmação exata passa da trava; sem --empresa-autorizou, a obra real para antes
+        self.assertEqual(rodar("--oficial", "--confirmo-oficial", of), 1)
+        self.assertEqual(len(lidas), 4)
+        with mock.patch.object(pl.leitura, "ler_pasta", ler), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pl.main(["p", "--obra", "EXE", "--url", testes]), 1)
+        self.assertEqual(len(lidas), 4)
+
     def test_importacao_tem_id_fixo(self):
         a = pl.linha_importacao("EXE", "2026-11-21T12:00:00Z", {"locais": 4})
         b = pl.linha_importacao("EXE", "2026-11-21T12:00:00Z", {"locais": 4})

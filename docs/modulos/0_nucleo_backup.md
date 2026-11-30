@@ -25,6 +25,8 @@ Pedido do Nicolas (21/11/2026): "um backup do programa pode ser físico, pode se
 
 E, numa pasta `convites/` do zip, os convites das obras do backup (pessoas convidadas que ainda não entraram, que só o admin vê e não vão para os aparelhos), com o `restaurar_convites.sql`. Se o servidor ainda não tem a tabela de convites, essa parte é pulada.
 
+Numa pasta `correcoes_relogio/`, as correções do relógio das obras do backup (a hora que o aparelho mandou quando o servidor corrigiu; tabela só do servidor, que só o admin lê), com o `restaurar_correcoes_relogio.sql`. Se o servidor ainda não tem a função `correcoes_relogio_para_backup`, essa parte é pulada. O relatório do `restaurar_backup.py` diz quantas voltaram.
+
 Depois de gerar o zip, o script **confere o backup**: cria um Postgres descartável neste PC (o portátil dos testes do banco), aplica as migrações, roda cada `restaurar.sql` e compara as linhas com o manifesto. Se faltar uma linha, o backup fica marcado com aviso.
 
 Com `--copia PASTA`, o zip é copiado também para essa pasta (a do Google Drive), que guarda os mesmos 8 últimos. Se a cópia falhar (Drive cheio, pasta sumida), o backup do PC fica e o resultado sai "FEITO COM AVISO".
@@ -103,7 +105,7 @@ Ensaio do zero, 29/11/2026, com o mesmo backup de 23/11 (o mais novo do PC) e o 
 ## Restaurar de verdade (se o servidor se perder)
 
 1. Criar o projeto novo no Supabase e aplicar as migrações (`supabase/README.md`).
-2. Abrir o zip; para cada obra, rodar o `restaurar.sql` no editor SQL (o `LEIAME.txt` de cada obra explica). Depois de todas as obras, rodar `convites/restaurar_convites.sql` (se houver).
+2. Abrir o zip; para cada obra, rodar o `restaurar.sql` no editor SQL (o `LEIAME.txt` de cada obra explica). Depois de todas as obras, rodar `convites/restaurar_convites.sql` e `correcoes_relogio/restaurar_correcoes_relogio.sql` (se houver).
 3. Subir a pasta `arquivos/` de cada obra para o armazenamento `obras`, no mesmo caminho.
 4. As contas voltam pelo `restaurar.sql` com nome, papel, os acessos de cada obra e o e-mail de login (backup de 25/11 em diante): a pessoa entra com o mesmo e-mail e cai na conta antiga, com os registros e os acessos. Ainda não ensaiado num Supabase de verdade (o login por código do Supabase pode pedir mais campos na conta criada à mão; o `restaurar.sql` já preenche `instance_id`, `aud` e `role`): ensaiar no servidor de testes antes de precisar.
    - Backup anterior a 25/11, ou feito sem ser admin: as contas voltam **sem e-mail**. Antes de alguém entrar, pôr o e-mail na conta restaurada (no editor SQL, `update auth.users set email = ... where id = ...`; quem é quem está em `dados/perfis.json`). Se a pessoa entrar antes, nasce uma conta nova, sem papel e sem acesso. O relatório do ensaio diz quantas contas voltaram sem e-mail.

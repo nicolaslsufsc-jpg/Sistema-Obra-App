@@ -1,0 +1,258 @@
+/* Detalhe hidrossanitário do cômodo (TelaDetalheHidro.tsx): por cima da planta, celular primeiro (375 px). */
+.fv-hidro {
+  position: fixed;
+  inset: 0;
+  z-index: 1900;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--fundo-ffffff, #fff);
+  padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+.fv-hidro-topo {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -12px;
+  padding: calc(8px + var(--fv-top, 0px)) 12px 8px;
+  background: var(--viga-azul, #183951);
+  color: var(--viga-creme, #f7f0e1);
+}
+.fv-hidro button.fv-hidro-voltar {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: var(--raio-cartao, 12px);
+  border: 1px solid var(--viga-creme, #f7f0e1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  flex: none;
+}
+.fv-hidro-tit {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.fv-hidro-tit b,
+.fv-hidro-tit > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fv-hidro-tit > span {
+  font-size: 0.85em;
+  opacity: 0.9;
+}
+.fv-hidro-dica {
+  margin: 10px 0 4px;
+}
+.fv-hidro-planta,
+.fv-hidro-iso {
+  margin-top: 12px;
+}
+.fv-hidro-planta h3,
+.fv-hidro-iso h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+.fv-hidro-amp {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+.fv-hidro .fv-hidro-amp button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--raio-cartao, 12px);
+  border: 1px solid var(--cor-cinza-claro, #d9d4ca);
+  background: var(--fundo-ffffff, #fff);
+  font: inherit;
+}
+.fv-hidro .fv-hidro-amp button[aria-pressed='true'] {
+  background: var(--viga-azul, #183951);
+  color: var(--viga-creme, #f7f0e1);
+  border-color: var(--viga-azul, #183951);
+}
+/* a caixa rola quando a folha cresce (Ampliar); a página nunca rola de lado */
+.fv-hidro-caixa {
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  border: 1px solid var(--cor-cinza-claro, #d9d4ca);
+  border-radius: 4px;
+  max-height: 70vh;
+}
+.fv-hidro-folha {
+  position: relative;
+  background: var(--fundo-ffffff, #fff);
+}
+.fv-hidro-folha img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+/* o ponto tem sempre o mesmo tamanho para o dedo, em qualquer ampliação (sem transform: o :active da planta usa) */
+.fv-hidro button.fv-hidro-ponto {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  min-height: 0;
+  margin: -16px 0 0 -16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--status-sem-dado, #9aa0a6);
+  background: color-mix(in srgb, var(--status-sem-dado, #9aa0a6) 30%, transparent);
+  cursor: pointer;
+}
+.fv-hidro button.fv-hidro-ponto.s-liberado {
+  border-color: var(--status-liberado, #2e7d32);
+  background: color-mix(in srgb, var(--status-liberado, #2e7d32) 45%, transparent);
+}
+.fv-hidro button.fv-hidro-ponto.s-reprovado {
+  border-color: var(--status-nc, #c62828);
+  background: color-mix(in srgb, var(--status-nc, #c62828) 45%, transparent);
+}
+/* a caixa do "errado" aberta: nem OK nem errado até o Confirmar */
+.fv-hidro button.fv-hidro-ponto.s-editando {
+  border-color: var(--viga-amarelo, #e8a317);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--viga-amarelo, #e8a317) 30%, transparent);
+}
+.fv-hidro-lista .s-editando .fv-hidro-bola {
+  background: var(--viga-amarelo, #e8a317);
+}
+.fv-hidro button.fv-hidro-ponto.consulta {
+  border-style: dashed;
+}
+.fv-hidro button.fv-hidro-ponto.on {
+  outline: 3px solid var(--viga-amarelo, #e8a317);
+  outline-offset: 2px;
+}
+.fv-hidro-lista {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.fv-hidro-lista li {
+  border-top: 1px solid var(--cor-cinza-claro, #d9d4ca);
+}
+.fv-hidro .fv-hidro-lista button {
+  white-space: normal;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+.fv-hidro-bola {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--status-sem-dado, #9aa0a6);
+}
+.fv-hidro-lista .s-liberado .fv-hidro-bola {
+  background: var(--status-liberado, #2e7d32);
+}
+.fv-hidro-lista .s-reprovado .fv-hidro-bola {
+  background: var(--status-nc, #c62828);
+}
+.fv-hidro-nome {
+  flex: 1;
+  min-width: 0;
+}
+.fv-hidro-sit {
+  flex: none;
+  font-size: 0.9em;
+  color: var(--cor-cinza, #565f6a);
+}
+.fv-hidro-obs {
+  display: block;
+  padding: 0 0 6px 24px;
+  font-size: 0.9em;
+  color: var(--status-nc, #c62828);
+}
+.fv-hidro-iso img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--cor-cinza-claro, #d9d4ca);
+  border-radius: 4px;
+}
+.fv-hidro-nc {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px -12px 0;
+  padding: 12px;
+  background: var(--fundo-ffffff, #fff);
+  border-top: 3px solid var(--status-nc, #c62828);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 15%);
+}
+.fv-hidro-nc textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.fv-hidro-nc-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fv-hidro .fv-hidro-nc-botoes button {
+  min-height: 44px;
+  padding: 0 16px;
+}
+/* tablet e PC: a folha mais larga, centrada */
+@media (min-width: 768px) {
+  .fv-hidro {
+    padding: 0 24px 24px;
+  }
+  .fv-hidro-topo {
+    margin: 0 -24px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .fv-hidro-planta,
+  .fv-hidro-iso,
+  .fv-hidro-dica {
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+/* o botão no painel do cômodo */
+.fv-planta button.fv-botao-detalhe,
+.fv-botao-detalhe {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--raio-cartao, 12px);
+  border: 2px solid var(--viga-azul, #183951);
+  background: var(--viga-azul, #183951);
+  color: var(--viga-creme, #f7f0e1);
+  font: inherit;
+  font-weight: 600;
+}
+
+.fv-hidro button.fv-hidro-ponto:active {
+  transform: scale(0.9);
+}

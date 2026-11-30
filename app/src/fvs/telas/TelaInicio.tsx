@@ -18,6 +18,7 @@ import { avisoDasPlantas, manterNaLimpeza, textosDaRevisao } from '../revisoes'
 import { opcoesDosAmbientes, type OpcaoDosAmbientes } from '../opcoes_ambientes'
 import { camadaDoTrecho, NOME_DA_CAMADA, situacaoDaBarra, type CamadaDeBarras } from '../barras'
 import { ambientesCalculados, disciplinaDePontos, fichaDosPontos, fichasDoPonto, textoDoAvancoDosPontos } from '../pontos'
+import { comodosComDetalhe, DETALHE_HIDRO_LIGADO, substituidoPeloDetalhe } from '../detalhe_hidro'
 import { fichasPara, resumoDaEstrutura, resumoDosAmbientes } from '../situacao'
 import { avancoDosFuros, ehDeCamadaDeFuros, furoDeOutraPlanta, temFuracaoUnica, textoDoAvancoDosFuros } from '../furos_laje'
 import { IconeDoItem } from './icones'
@@ -347,6 +348,17 @@ export function TelaInicio({ ctx, aviso, nivel }: { ctx: ContextoFvs; aviso: str
           return !!d && !!fichaDosPontos(fichasPara('A', dados.fichas), d, fichasPara('L', dados.fichas))
         })
       : []
+  /** Os cômodos com detalhe hidrossanitário do pavimento (as plantas de ambientes dele, no aparelho). */
+  const comDetalheDoPavimento = async (pavimentoId: string) => {
+    const m: ReturnType<typeof comodosComDetalhe> = new Map()
+    for (const amb of (dados.plantasDe.get(pavimentoId) ?? []).filter(ehDeAmbientes)) {
+      const pac = await abrirPacoteOuAnterior(amb.id, (dados.anterioresDe.get(amb.id) ?? []).map((a) => a.id)).catch(() => null)
+      if (!pac) continue
+      for (const [id, ds] of comodosComDetalhe(pac.manifest.elementos, pac.manifest.detalhes)) m.set(id, new Set([...(m.get(id) ?? []), ...ds]))
+      pac.fechar()
+    }
+    return m
+  }
   useEffect(() => {
     if (!pontosAbertos.length || !noAparelho) return
     let vivo = true
@@ -360,7 +372,10 @@ export function TelaInicio({ ctx, aviso, nivel }: { ctx: ContextoFvs; aviso: str
         const fa = fichasPara('A', dados.fichas)
         const fl = fichasPara('L', dados.fichas)
         const comAmb = ambientesCalculados(pac.manifest.pontos)
+        // detalhe hidrossanitário (resposta 1, 30/11/2026): o ponto do cômodo com detalhe conta no detalhe, não aqui
+        const comDetalhe = DETALHE_HIDRO_LIGADO ? await comDetalheDoPavimento(p.pavimento_id) : new Map()
         for (const [id, pt] of Object.entries(pac.manifest.pontos)) {
+          if (substituidoPeloDetalhe(pt, comDetalhe)) continue
           if (!fichasDoPonto(fa, pt, fl, (pt.ambiente && semFichasGuardado(pt.ambiente)) || [], comAmb).length) continue
           a.total++
           const s = situacaoDaBarra(dados.eventosDe.get(id) ?? [])

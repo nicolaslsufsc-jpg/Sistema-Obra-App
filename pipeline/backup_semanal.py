@@ -24,6 +24,8 @@ O que faz, nesta ordem:
 
 Os convites (pessoas convidadas que ainda não entraram, só o admin vê) entram no zip na pasta
 convites/, com um restaurar_convites.sql. Se o servidor ainda não tem a tabela, essa parte é pulada.
+As correções do relógio (a hora que o aparelho mandou quando o servidor corrigiu; só o admin lê) entram em
+correcoes_relogio/, com um restaurar_correcoes_relogio.sql. Servidor sem a função: essa parte é pulada.
 
 Não usa chave secreta (service_role): vê o que o login guardado vê. Para o backup ser completo, o login
 guardado tem de ser do administrador. O login guardado dá acesso ao que esse login vê: trate a pasta
@@ -65,6 +67,8 @@ PADRAO_ZIP = re.compile(r"^backup_\d{4}-\d{2}-\d{2}_\d{4}\.zip$")
 ARQUIVO_STATUS = "ULTIMO_BACKUP.txt"
 ARQUIVO_LOG = "backup.log"
 PASTA_CONVITES = "convites"
+PASTA_CORRECOES = "correcoes_relogio"
+PAGINA_CORRECOES = 1000
 
 
 class ErroBackup(Exception):
@@ -226,6 +230,7 @@ def _restaurar_e_contar(r, psycopg, tmp: pathlib.Path, repo: pathlib.Path) -> li
                 raise ErroBackup(f"obra {obra['codigo']}: restaurou com linhas faltando ({'; '.join(diferencas)})")
             feito.append(f"{obra['codigo']}: {sum(m['linhas'].values())} linha(s) restaurada(s) e conferida(s)")
         feito += _conferir_convites(r, conn, tmp / "zip" / PASTA_CONVITES)
+        feito += _conferir_correcoes(r, conn, tmp / "zip" / PASTA_CORRECOES)
     finally:
         conn.close()
         subprocess.run([os.path.join(r.BIN, "pg_ctl.exe"), "-D", str(dados), "-m", "immediate", "stop"],
@@ -252,6 +257,25 @@ def _conferir_convites(r, conn, pasta: pathlib.Path) -> list[str]:
     if achados != len(convites):
         raise ErroBackup(f"convites: restaurou {achados} de {len(convites)}")
     return [f"convites: {len(convites)} restaurado(s) e conferido(s)"]
+
+
+def _conferir_correcoes(r, conn, pasta: pathlib.Path) -> list[str]:
+    """Restaura as correções do relógio (depois das obras) e confere quantas voltaram."""
+    sql = pasta / "restaurar_correcoes_relogio.sql"
+    if not sql.exists():
+        return []
+    correcoes = json.loads((pasta / "correcoes_relogio.json").read_text(encoding="utf-8"))
+    if not conn.execute("select to_regclass('nucleo.correcoes_relogio') is not null").fetchone()[0]:
+        return [f"correções do relógio: {len(correcoes)} no zip, não conferidas (a migração não está neste repositório)"]
+    try:
+        r.rodar_arquivo(conn, str(sql), {})
+    except SystemExit as e:
+        raise ErroBackup("o restaurar_correcoes_relogio.sql falhou no Postgres local (erro acima)") from e
+    ids = [c["id"] for c in correcoes]
+    achadas = conn.execute("select count(*) from nucleo.correcoes_relogio where id = any(%s::uuid[])", [ids]).fetchone()[0]
+    if achadas != len(correcoes):
+        raise ErroBackup(f"correções do relógio: restaurou {achadas} de {len(correcoes)}")
+    return [f"correções do relógio: {len(correcoes)} restaurada(s) e conferida(s)"]
 
 
 def _contar_restauradas(conn, tabela: str, obra_id: str, pasta_dados: pathlib.Path) -> int:
@@ -333,6 +357,48 @@ def sql_dos_convites(convites: list[dict]) -> str:
     ])
 
 
+def exportar_correcoes_relogio(sb: exp.Supabase, pastas: list[pathlib.Path], trabalho: pathlib.Path) -> pathlib.Path | None:
+    """Correções do relógio das obras do backup em trabalho/correcoes_relogio/. None se o servidor ainda não tem a função."""
+    obras = {json.loads((p / "manifesto.json").read_text(encoding="utf-8"))["obra"]["id"] for p in pastas}
+    todas: list[dict] = []
+    depois = None
+    while True:
+        status, bruto = sb.pedir("POST", "/rest/v1/rpc/correcoes_relogio_para_backup",
+                                 {"p_depois": depois, "p_limite": PAGINA_CORRECOES})
+        if status == 404:  # PostgREST: função que não existe (a migração ainda não foi aplicada)
+            return None
+        if status >= 400:
+            raise exp.ErroExportacao(
+                f"correcoes_relogio_para_backup -> HTTP {status}: {bruto[:300].decode('utf-8', 'replace')}")
+        pagina = json.loads(bruto) or []
+        todas.extend(pagina)
+        if len(pagina) < PAGINA_CORRECOES:
+            break
+        depois = pagina[-1]["id"]
+    correcoes = [c for c in todas if c.get("obra_id") in obras]
+    pasta = trabalho / PASTA_CORRECOES
+    pasta.mkdir()
+    (pasta / "correcoes_relogio.json").write_text(json.dumps(correcoes, ensure_ascii=False, indent=1), encoding="utf-8")
+    (pasta / "restaurar_correcoes_relogio.sql").write_text(sql_das_correcoes(correcoes), encoding="utf-8")
+    return pasta
+
+
+def sql_das_correcoes(correcoes: list[dict]) -> str:
+    """Recria as correções do relógio depois dos restaurar.sql das obras (tabela só do servidor, esquema nucleo)."""
+    marca = f"$so_{secrets.token_hex(6)}$"
+    return "\n".join([
+        "-- Correções do relógio do Sistema Obra (hora que o aparelho mandou). Rode DEPOIS dos restaurar.sql das obras.",
+        "begin;",
+        "insert into nucleo.correcoes_relogio",
+        "select * from jsonb_populate_recordset(null::nucleo.correcoes_relogio,",
+        f"  {exp.literal_json(correcoes, marca)}::jsonb) c",
+        "where exists (select 1 from public.obras o where o.id = c.obra_id)",
+        "on conflict (id) do nothing;",
+        "commit;",
+        "",
+    ])
+
+
 def copiar_para(final: pathlib.Path, copia: pathlib.Path, manter: int) -> list[str]:
     """Copia o .zip para a outra pasta (o Google Drive) e gira lá também. Erro = ErroBackup."""
     if exp.dentro_de_repositorio(copia):
@@ -386,7 +452,8 @@ def fazer_backup(args) -> tuple[int, list[str]]:
     try:
         pastas, avisos = exportar_obras(sb, usuario, codigos, trabalho, args.url, args.chave)
         convites = exportar_convites(sb, pastas, trabalho)
-        zipar(pastas + ([convites] if convites else []), trabalho, final)
+        correcoes = exportar_correcoes_relogio(sb, pastas, trabalho)
+        zipar(pastas + [p for p in (convites, correcoes) if p], trabalho, final)
     finally:
         shutil.rmtree(trabalho, ignore_errors=True)
     linhas.append(f"Arquivo: {final.name} ({final.stat().st_size / 1024 / 1024:.1f} MB).")

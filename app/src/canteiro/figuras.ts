@@ -2,6 +2,10 @@
 // Cada figura é um pedaço de SVG dentro de uma caixa `vb` (largura x altura). O mesmo texto serve para a
 // tela e para a imagem exportada. As cores ficam aqui (e não no tema) porque a figura vai sempre sobre
 // a folha branca, na tela e no papel.
+//
+// Traço da marca VIGA (29/11/2026): contorno no azul da marca (#183951), detalhe no amarelo dela
+// (#e8a317), cantos e pontas arredondados. Cada figura tem uma categoria (a paleta abre por categoria).
+// O `id` nunca muda: é o que fica guardado no mapa da pessoa.
 
 export interface Figura {
   id: string
@@ -11,12 +15,26 @@ export interface Figura {
   /** largura inicial na folha (a folha tem 1000 de largura) */
   tamanho: number
   svg: string
+  categoria: IdCategoria
+  /** o item nasce sem nome escrito na folha (o norte já diz o que é) */
+  semNome?: boolean
 }
 
-const T = '#1f2937' // traço
+export const CATEGORIAS = [
+  { id: 'desenhar', nome: 'Desenhar', curto: 'Desenhar' },
+  { id: 'equipamentos', nome: 'Equipamentos', curto: 'Equipamentos' },
+  { id: 'materiais', nome: 'Materiais e baias', curto: 'Materiais' },
+  { id: 'instalacoes', nome: 'Instalações do canteiro', curto: 'Instalações' },
+  { id: 'seguranca', nome: 'Segurança', curto: 'Segurança' },
+  { id: 'circulacao', nome: 'Circulação e logística', curto: 'Circulação' },
+  { id: 'utilidades', nome: 'Utilidades', curto: 'Utilidades' },
+] as const
+export type IdCategoria = (typeof CATEGORIAS)[number]['id']
+
+const T = '#183951' // traço: azul da marca
 const C = `stroke="${T}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`
 const FINO = `stroke="${T}" stroke-width="1.5" stroke-linecap="round" fill="none"`
-const AMARELO = '#f2b01e'
+const AMARELO = '#e8a317' // amarelo da marca
 const LARANJA = '#e8772e'
 const CINZA = '#9aa3ad'
 const CLARO = '#dfe3e8'
@@ -51,6 +69,7 @@ const pessoa = (x: number, cor: string) =>
 export const FIGURAS: readonly Figura[] = [
   {
     id: 'caminhao_betoneira',
+    categoria: 'equipamentos',
     nome: 'Caminhão betoneira',
     vb: [100, 60],
     tamanho: 120,
@@ -65,6 +84,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'bomba_concreto',
+    categoria: 'equipamentos',
     nome: 'Bomba de concreto',
     vb: [100, 64],
     tamanho: 130,
@@ -81,6 +101,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'cacamba_entulho',
+    categoria: 'circulacao',
     nome: 'Caçamba de entulho',
     vb: [100, 56],
     tamanho: 90,
@@ -92,6 +113,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'grua',
+    categoria: 'equipamentos',
     nome: 'Grua',
     vb: [100, 110],
     tamanho: 150,
@@ -107,7 +129,8 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'guincho',
-    nome: 'Elevador de obra',
+    categoria: 'equipamentos',
+    nome: 'Elevador cremalheira',
     vb: [70, 110],
     tamanho: 80,
     svg:
@@ -120,6 +143,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'betoneira',
+    categoria: 'equipamentos',
     nome: 'Betoneira',
     vb: [80, 80],
     tamanho: 70,
@@ -134,6 +158,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'andaime',
+    categoria: 'equipamentos',
     nome: 'Andaime',
     vb: [90, 100],
     tamanho: 90,
@@ -147,6 +172,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'baia_areia',
+    categoria: 'materiais',
     nome: 'Baia de areia',
     vb: [100, 60],
     tamanho: 110,
@@ -154,6 +180,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'baia_brita',
+    categoria: 'materiais',
     nome: 'Baia de brita',
     vb: [100, 60],
     tamanho: 110,
@@ -164,6 +191,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'deposito_cimento',
+    categoria: 'materiais',
     nome: 'Depósito de cimento',
     vb: [100, 70],
     tamanho: 110,
@@ -176,6 +204,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'almoxarifado',
+    categoria: 'instalacoes',
     nome: 'Almoxarifado',
     vb: [100, 70],
     tamanho: 110,
@@ -189,6 +218,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'container_escritorio',
+    categoria: 'instalacoes',
     nome: 'Escritório',
     vb: [100, 52],
     tamanho: 120,
@@ -200,13 +230,15 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'vestiario',
-    nome: 'Vestiário / banheiro',
+    categoria: 'instalacoes',
+    nome: 'Vestiário',
     vb: [100, 52],
     tamanho: 120,
     svg: container(AZUL, `<rect x="34" y="12" width="44" height="30" fill="${BRANCO}" ${C}/>` + pessoa(46, T) + `<path d="M56 14 V40" ${FINO}/>` + pessoa(66, T)),
   },
   {
     id: 'refeitorio',
+    categoria: 'instalacoes',
     nome: 'Refeitório',
     vb: [100, 70],
     tamanho: 110,
@@ -219,6 +251,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'portao',
+    categoria: 'circulacao',
     nome: 'Portão de acesso',
     vb: [100, 50],
     tamanho: 120,
@@ -230,6 +263,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'tapume',
+    categoria: 'seguranca',
     nome: 'Tapume',
     vb: [100, 34],
     tamanho: 160,
@@ -240,6 +274,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'extintor',
+    categoria: 'seguranca',
     nome: 'Extintor',
     vb: [50, 80],
     tamanho: 40,
@@ -251,6 +286,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'ponto_agua',
+    categoria: 'utilidades',
     nome: 'Ponto de água',
     vb: [70, 80],
     tamanho: 45,
@@ -261,6 +297,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'quadro_energia',
+    categoria: 'utilidades',
     nome: 'Quadro de energia',
     vb: [70, 80],
     tamanho: 45,
@@ -271,6 +308,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'central_aco',
+    categoria: 'materiais',
     nome: 'Central de aço',
     vb: [100, 64],
     tamanho: 120,
@@ -284,6 +322,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'central_formas',
+    categoria: 'materiais',
     nome: 'Central de fôrmas',
     vb: [100, 64],
     tamanho: 120,
@@ -297,6 +336,7 @@ export const FIGURAS: readonly Figura[] = [
   },
   {
     id: 'area_descarga',
+    categoria: 'circulacao',
     nome: 'Área de descarga',
     vb: [100, 70],
     tamanho: 140,
@@ -309,10 +349,361 @@ export const FIGURAS: readonly Figura[] = [
   {
     // Setor: uma área marcada com o nome dentro (o nome é escrito por quem desenha o item).
     id: 'setor',
-    nome: 'Setor',
+    categoria: 'desenhar',
+    nome: 'Retângulo (setor)',
     vb: [100, 60],
     tamanho: 220,
     svg: `<rect x="1.5" y="1.5" width="97" height="57" rx="3" fill="${AZUL}" fill-opacity="0.14" stroke="${AZUL}" stroke-width="1.5" stroke-dasharray="6 4"/>`,
+  },
+  // ---------------- figuras de 29/11/2026 ----------------
+  {
+    id: 'guincho_coluna',
+    categoria: 'equipamentos',
+    nome: 'Guincho de coluna',
+    vb: [70, 100],
+    tamanho: 60,
+    svg:
+      `<rect x="10" y="8" width="8" height="86" fill="${CINZA}" ${C}/>` +
+      `<path d="M14 12 H58" stroke="${T}" stroke-width="4" stroke-linecap="round"/>` +
+      `<circle cx="56" cy="12" r="4" fill="${CLARO}" ${C}/>` +
+      `<path d="M56 16 V58" ${FINO}/>` +
+      `<path d="M46 58 H66 L62 74 H50 Z" fill="${AMARELO}" ${C}/>` +
+      `<rect x="18" y="66" width="20" height="16" rx="2" fill="${AMARELO}" ${C}/><circle cx="28" cy="74" r="4" fill="${CLARO}" ${C}/>` +
+      `<rect x="4" y="92" width="40" height="5" fill="${CINZA}" ${C}/>`,
+  },
+  {
+    id: 'caminhao_munck',
+    categoria: 'equipamentos',
+    nome: 'Caminhão munck',
+    vb: [100, 60],
+    tamanho: 120,
+    svg:
+      `<rect x="6" y="40" width="88" height="7" fill="${CINZA}" ${C}/>` +
+      `<path d="M68 40 V22 Q68 18 72 18 H84 L94 30 V40 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M78 22 H84 L90 30 H78 Z" fill="${VIDRO}" ${C}/>` +
+      `<rect x="8" y="32" width="50" height="8" fill="${CLARO}" ${C}/>` +
+      `<rect x="56" y="18" width="9" height="22" fill="${AMARELO}" ${C}/>` +
+      `<path d="M60 21 L16 7" stroke="${T}" stroke-width="6" stroke-linecap="round"/><path d="M60 21 L16 7" stroke="${AMARELO}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="M16 8 V20 M12 20 Q16 27 20 20" ${FINO}/>` +
+      roda(22, 50) + roda(44, 50) + roda(82, 50),
+  },
+  {
+    id: 'retroescavadeira',
+    categoria: 'equipamentos',
+    nome: 'Retroescavadeira',
+    vb: [100, 64],
+    tamanho: 120,
+    svg:
+      `<path d="M30 44 V26 H52 L56 12 H72 V44 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M58 16 H68 V30 H55 Z" fill="${VIDRO}" ${C}/>` +
+      `<path d="M72 34 L84 38" stroke="${T}" stroke-width="4" stroke-linecap="round"/>` +
+      `<path d="M83 29 L97 31 L95 46 L81 44 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M32 32 L16 12 L8 28" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path d="M3 27 H12 V38 Q5 38 3 32 Z" fill="${AMARELO}" ${C}/>` +
+      `<rect x="26" y="44" width="50" height="5" fill="${CINZA}" ${C}/>` +
+      roda(36, 52, 9) + roda(68, 54, 7),
+  },
+  {
+    id: 'balancim',
+    categoria: 'equipamentos',
+    nome: 'Balancim',
+    vb: [100, 64],
+    tamanho: 100,
+    svg:
+      `<path d="M4 4 H96" ${C}/>` +
+      `<path d="M14 4 V44 M86 4 V44" ${FINO}/>` +
+      `<path d="M8 46 V30 H92 V46 M30 30 V46 M50 30 V46 M70 30 V46" fill="none" ${C}/>` +
+      `<rect x="8" y="46" width="84" height="10" fill="${AMARELO}" ${C}/>`,
+  },
+  {
+    id: 'silo_argamassa',
+    categoria: 'equipamentos',
+    nome: 'Silo de argamassa',
+    vb: [60, 100],
+    tamanho: 55,
+    svg:
+      `<path d="M12 12 Q30 2 48 12 V62 L34 78 H26 L12 62 Z" fill="${CLARO}" ${C}/>` +
+      `<path d="M12 28 H48" ${FINO}/>` +
+      `<rect x="20" y="36" width="20" height="10" fill="${AMARELO}" ${C}/>` +
+      `<rect x="26" y="78" width="8" height="8" fill="${CINZA}" ${C}/>` +
+      `<path d="M14 62 L8 96 M46 62 L52 96 M10 84 H50" fill="none" ${C}/>`,
+  },
+  {
+    id: 'pallet_blocos',
+    categoria: 'materiais',
+    nome: 'Blocos (pallet)',
+    vb: [100, 64],
+    tamanho: 100,
+    svg:
+      [0, 1, 2]
+        .map((r) =>
+          [0, 1, 2, 3]
+            .map((c) => `<rect x="${8 + c * 21}" y="${14 + r * 12}" width="21" height="12" fill="${(r + c) % 2 ? CLARO : CINZA}" ${C}/>`)
+            .join(''),
+        )
+        .join('') +
+      `<rect x="4" y="50" width="92" height="6" fill="${MADEIRA}" ${C}/>` +
+      `<path d="M12 56 V62 M50 56 V62 M88 56 V62" ${C}/>`,
+  },
+  {
+    id: 'tubos',
+    categoria: 'materiais',
+    nome: 'Tubos',
+    vb: [100, 64],
+    tamanho: 100,
+    svg:
+      `<path d="M4 59 H96" ${C}/>` +
+      [
+        [20, 48], [40, 48], [60, 48], [80, 48],
+        [30, 31], [50, 31], [70, 31],
+        [40, 14], [60, 14],
+      ]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${CLARO}" ${C}/><circle cx="${x}" cy="${y}" r="5" fill="${BRANCO}" stroke="${T}" stroke-width="1.5"/>`)
+        .join(''),
+  },
+  {
+    id: 'madeira',
+    categoria: 'materiais',
+    nome: 'Madeira',
+    vb: [100, 60],
+    tamanho: 100,
+    svg:
+      `<rect x="6" y="38" width="88" height="10" fill="${MADEIRA}" ${C}/>` +
+      `<rect x="12" y="26" width="82" height="10" fill="${MADEIRA}" ${C}/>` +
+      `<rect x="6" y="14" width="80" height="10" fill="${MADEIRA}" ${C}/>` +
+      `<path d="M30 19 H50 M60 31 H82 M20 43 H44" ${FINO}/>` +
+      `<path d="M16 48 V56 M84 48 V56" ${C}/>`,
+  },
+  {
+    id: 'banheiro',
+    categoria: 'instalacoes',
+    nome: 'Banheiro químico',
+    vb: [60, 100],
+    tamanho: 42,
+    svg:
+      `<rect x="8" y="14" width="44" height="82" rx="3" fill="${AZUL}" ${C}/>` +
+      `<path d="M4 15 Q30 0 56 15 Z" fill="${CLARO}" ${C}/>` +
+      `<rect x="15" y="24" width="30" height="66" rx="2" fill="${VIDRO}" ${C}/>` +
+      `<path d="M21 30 H39" ${FINO}/>` +
+      `<circle cx="39" cy="58" r="2.5" fill="${T}"/>`,
+  },
+  {
+    id: 'guarita',
+    categoria: 'instalacoes',
+    nome: 'Guarita',
+    vb: [80, 90],
+    tamanho: 70,
+    svg:
+      `<rect x="10" y="24" width="60" height="60" fill="${CLARO}" ${C}/>` +
+      `<path d="M4 25 L40 6 L76 25 Z" fill="${AMARELO}" ${C}/>` +
+      `<rect x="18" y="32" width="44" height="20" fill="${VIDRO}" ${C}/>` +
+      `<path d="M40 32 V52 M14 58 H66" ${FINO}/>` +
+      `<path d="M4 84 H76" ${C}/>`,
+  },
+  {
+    id: 'container_deposito',
+    categoria: 'instalacoes',
+    nome: 'Container (depósito)',
+    vb: [100, 52],
+    tamanho: 120,
+    svg: container(
+      '#7f9bb5',
+      `<path d="M50 10 V42" ${C}/><path d="M44 18 V34 M56 18 V34" stroke="${AMARELO}" stroke-width="3" stroke-linecap="round"/>`,
+    ),
+  },
+  {
+    id: 'ponto_encontro',
+    categoria: 'seguranca',
+    nome: 'Ponto de encontro',
+    vb: [80, 80],
+    tamanho: 50,
+    svg:
+      `<rect x="4" y="4" width="72" height="72" rx="6" fill="${VERDE}" ${C}/>` +
+      [0, 90, 180, 270]
+        .map((g) => `<path transform="rotate(${g} 40 40)" d="M13 13 L24 24 M24 15 V24 H15" fill="none" stroke="${BRANCO}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`)
+        .join('') +
+      `<circle cx="34" cy="33" r="4" fill="${BRANCO}"/><circle cx="46" cy="33" r="4" fill="${BRANCO}"/>` +
+      `<path d="M29 50 V43 Q34 38 39 43 V50 Z M41 50 V43 Q46 38 51 43 V50 Z" fill="${BRANCO}"/>`,
+  },
+  {
+    id: 'epi',
+    categoria: 'seguranca',
+    nome: 'Uso obrigatório de EPI',
+    vb: [80, 80],
+    tamanho: 50,
+    svg:
+      `<circle cx="40" cy="40" r="36" fill="${AZUL}" ${C}/>` +
+      `<path d="M21 50 Q21 25 40 25 Q59 25 59 50 Z" fill="${BRANCO}"/>` +
+      `<path d="M14 52 H66" stroke="${BRANCO}" stroke-width="5" stroke-linecap="round"/>` +
+      `<path d="M40 26 V40" stroke="${AZUL}" stroke-width="3" stroke-linecap="round"/>`,
+  },
+  {
+    id: 'area_isolada',
+    categoria: 'seguranca',
+    nome: 'Área isolada',
+    vb: [100, 60],
+    tamanho: 110,
+    svg:
+      `<path d="M12 24 H88" stroke="${VERMELHO}" stroke-width="6"/><path d="M12 24 H88" stroke="${BRANCO}" stroke-width="6" stroke-dasharray="7 7"/>` +
+      [12, 50, 88]
+        .map(
+          (x) =>
+            `<path d="M${x - 8} 52 L${x} 16 L${x + 8} 52 Z" fill="${LARANJA}" ${C}/>` +
+            `<path d="M${x - 5} 40 H${x + 5} M${x - 3} 30 H${x + 3}" stroke="${BRANCO}" stroke-width="3" stroke-linecap="round"/>` +
+            `<rect x="${x - 12}" y="51" width="24" height="5" fill="${LARANJA}" ${C}/>`,
+        )
+        .join(''),
+  },
+  {
+    id: 'linha_vida',
+    categoria: 'seguranca',
+    nome: 'Linha de vida',
+    vb: [100, 50],
+    tamanho: 140,
+    svg:
+      `<path d="M2 46 H98" ${C}/>` +
+      `<path d="M8 14 V46 M92 14 V46" stroke="${T}" stroke-width="4" stroke-linecap="round"/>` +
+      `<path d="M8 13 Q50 24 92 13" fill="none" stroke="${T}" stroke-width="2"/>` +
+      `<circle cx="8" cy="12" r="4" fill="${AMARELO}" ${C}/><circle cx="92" cy="12" r="4" fill="${AMARELO}" ${C}/>` +
+      `<path d="M50 19 V28" ${FINO}/><path d="M46 28 H54 V33 Q50 38 46 33 Z" fill="${AMARELO}" ${C}/>`,
+  },
+  {
+    id: 'bandeja',
+    categoria: 'seguranca',
+    nome: 'Bandeja de proteção',
+    vb: [100, 60],
+    tamanho: 110,
+    svg:
+      `<rect x="4" y="4" width="22" height="52" fill="${CLARO}" ${C}/>` +
+      `<path d="M26 12 H4 M26 30 H4" ${FINO}/>` +
+      `<path d="M26 30 L96 16 L96 23 L26 37 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M26 50 L62 30" fill="none" ${C}/>`,
+  },
+  {
+    id: 'primeiros_socorros',
+    categoria: 'seguranca',
+    nome: 'Primeiros socorros',
+    vb: [80, 80],
+    tamanho: 50,
+    svg:
+      `<rect x="4" y="4" width="72" height="72" rx="6" fill="${VERDE}" ${C}/>` +
+      `<path d="M32 16 H48 V32 H64 V48 H48 V64 H32 V48 H16 V32 H32 Z" fill="${BRANCO}"/>`,
+  },
+  {
+    id: 'placa_atencao',
+    categoria: 'seguranca',
+    nome: 'Atenção',
+    vb: [80, 72],
+    tamanho: 50,
+    svg:
+      `<path d="M40 5 L76 67 H4 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M40 25 V46" stroke="${T}" stroke-width="6" stroke-linecap="round"/><circle cx="40" cy="57" r="3.5" fill="${T}"/>`,
+  },
+  {
+    id: 'acesso_caminhao',
+    categoria: 'circulacao',
+    nome: 'Acesso de caminhão',
+    vb: [80, 80],
+    tamanho: 55,
+    svg:
+      `<rect x="4" y="4" width="72" height="72" rx="6" fill="${AZUL}" ${C}/>` +
+      `<path d="M18 20 H58 M50 13 L58 20 L50 27" fill="none" stroke="${BRANCO}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<rect x="13" y="34" width="34" height="20" fill="${BRANCO}"/><path d="M47 40 H57 L66 48 V54 H47 Z" fill="${BRANCO}"/>` +
+      `<circle cx="23" cy="58" r="5" fill="${BRANCO}" stroke="${AZUL}" stroke-width="2"/><circle cx="56" cy="58" r="5" fill="${BRANCO}" stroke="${AZUL}" stroke-width="2"/>`,
+  },
+  {
+    id: 'rota_pedestre',
+    categoria: 'circulacao',
+    nome: 'Passagem de pedestre',
+    vb: [80, 80],
+    tamanho: 50,
+    svg:
+      `<rect x="4" y="4" width="72" height="72" rx="6" fill="${AZUL}" ${C}/>` +
+      `<circle cx="43" cy="17" r="6" fill="${BRANCO}"/>` +
+      `<path d="M41 26 L35 44 M39 31 L27 39 M39 31 L52 37 M35 44 L25 62 M35 44 L46 53 L48 65" fill="none" stroke="${BRANCO}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'estacionamento',
+    categoria: 'circulacao',
+    nome: 'Estacionamento',
+    vb: [80, 80],
+    tamanho: 50,
+    svg:
+      `<rect x="4" y="4" width="72" height="72" rx="6" fill="${AZUL}" ${C}/>` +
+      `<path d="M30 63 V17 H44 Q58 17 58 31 Q58 45 44 45 H30" fill="none" stroke="${BRANCO}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'lava_rodas',
+    categoria: 'circulacao',
+    nome: 'Lava-rodas',
+    vb: [100, 60],
+    tamanho: 100,
+    svg:
+      `<rect x="4" y="44" width="92" height="10" fill="${CLARO}" ${C}/>` +
+      `<path d="M16 44 V54 M28 44 V54 M40 44 V54 M60 44 V54 M72 44 V54 M84 44 V54" ${FINO}/>` +
+      roda(50, 30, 14) +
+      `<path d="M8 8 L24 22 M92 8 L76 22" stroke="${AZUL}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 4"/>` +
+      [[16, 26], [26, 12], [84, 26], [74, 12]].map(([x, y]) => `<path d="M${x} ${y} q-4 6 0 8 q4 -2 0 -8 z" fill="${AZUL}"/>`).join(''),
+  },
+  {
+    id: 'norte',
+    categoria: 'circulacao',
+    nome: 'Norte',
+    vb: [60, 80],
+    tamanho: 40,
+    semNome: true,
+    svg:
+      `<path d="M30 4 L46 50 L30 40 L14 50 Z" fill="${BRANCO}" ${C}/>` +
+      `<path d="M30 4 L46 50 L30 40 Z" fill="${T}"/>` +
+      `<path d="M22 76 V58 L38 76 V58" fill="none" stroke="${T}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'reservatorio',
+    categoria: 'utilidades',
+    nome: 'Reservatório de água',
+    vb: [70, 90],
+    tamanho: 55,
+    svg:
+      `<path d="M8 18 Q35 4 62 18 V50 Q35 58 8 50 Z" fill="${AZUL}" ${C}/>` +
+      `<path d="M35 22 q-7 10 0 14 q7 -4 0 -14 z" fill="${BRANCO}"/>` +
+      `<path d="M14 52 L10 86 M56 52 L60 86 M12 72 H58" fill="none" ${C}/>`,
+  },
+  {
+    id: 'iluminacao',
+    categoria: 'utilidades',
+    nome: 'Iluminação',
+    vb: [60, 100],
+    tamanho: 40,
+    svg:
+      `<path d="M28 96 V20 Q28 10 42 10" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round"/>` +
+      `<path d="M36 10 H54 L50 18 H40 Z" fill="${AMARELO}" ${C}/>` +
+      `<path d="M45 24 V31 M37 22 L33 28 M53 22 L57 28" stroke="${AMARELO}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="M16 96 H40" ${C}/>`,
+  },
+  {
+    id: 'gerador',
+    categoria: 'utilidades',
+    nome: 'Gerador',
+    vb: [100, 64],
+    tamanho: 90,
+    svg:
+      `<rect x="6" y="12" width="88" height="40" rx="3" fill="${AMARELO}" ${C}/>` +
+      `<path d="M14 22 V42 M20 22 V42 M26 22 V42" ${FINO}/>` +
+      `<rect x="62" y="20" width="24" height="16" fill="${CLARO}" ${C}/>` +
+      `<path d="M46 16 L36 34 H44 L40 48 L54 28 H46 L50 16 Z" fill="${T}"/>` +
+      `<path d="M14 52 V58 M86 52 V58" ${C}/>`,
+  },
+  {
+    id: 'bebedouro',
+    categoria: 'utilidades',
+    nome: 'Bebedouro',
+    vb: [60, 90],
+    tamanho: 38,
+    svg:
+      `<rect x="12" y="26" width="36" height="60" rx="3" fill="${CLARO}" ${C}/>` +
+      `<path d="M8 26 H52 L46 36 H14 Z" fill="${BRANCO}" ${C}/>` +
+      `<path d="M30 22 Q34 8 43 15" fill="none" stroke="${AZUL}" stroke-width="3" stroke-linecap="round"/>` +
+      `<circle cx="30" cy="52" r="5" fill="${AZUL}" ${C}/>`,
   },
 ]
 
@@ -320,6 +711,11 @@ const POR_ID = new Map(FIGURAS.map((f) => [f.id, f]))
 
 export function figuraPorId(id: string): Figura | undefined {
   return POR_ID.get(id)
+}
+
+/** Texto sem acento e em minúsculas (a busca acha "cacamba" e "Caçamba"). */
+export function semAcento(t: string): string {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 }
 
 /** A figura sozinha, como SVG completo (botões da paleta). */

@@ -164,7 +164,7 @@ export async function iniciarServidorTeste(o: OpcoesServidorTeste): Promise<Serv
   const repassar = async (req: http.IncomingMessage, res: http.ServerResponse, caminho: string) => {
     const corpo = req.method === 'GET' || req.method === 'HEAD' ? undefined : await lerCorpo(req)
     const cabecalhos: Record<string, string> = { ...autorizacaoParaPostgrest(req) }
-    for (const h of ['content-type', 'accept', 'prefer', 'range', 'accept-profile', 'content-profile']) {
+    for (const h of ['content-type', 'accept', 'prefer', 'range', 'accept-profile', 'content-profile', 'x-relogio-aparelho']) {
       const v = req.headers[h]
       if (typeof v === 'string') cabecalhos[h] = v
     }

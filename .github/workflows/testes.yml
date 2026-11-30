@@ -27,6 +27,10 @@ jobs:
       # Nomes de obra e de empresa que não podem ir no site (fora do repositório, como segredo).
       # Sem o segredo, o build para no GitHub: ver app/sem_dados_de_obra.ts.
       NOMES_PROIBIDOS: ${{ secrets.NOMES_PROIBIDOS }}
+      # Versões fixas do que se baixa a cada rodada; a chave do cache usa as mesmas. Trocar a do
+      # PostgREST também em supabase/testes/baixar_postgrest.py (PADRAO).
+      PGRST_VERSAO: v13.0.7
+      PLAYWRIGHT_VERSAO: 1.63.0
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +39,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+
+      # PostgREST e Chromium ficam no cache do GitHub: só baixam quando a versão muda.
+      - name: Cache do PostgREST
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sistema-obra/postgrest-${{ env.PGRST_VERSAO }}
+          key: postgrest-${{ runner.os }}-${{ env.PGRST_VERSAO }}
+
+      - name: Cache do Chromium dos testes de tela
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSAO }}
+
+      # Logo no começo: se o download falhar, o job cai em 1 minuto, não depois de 35, e com a
+      # mensagem "FALHA DE DOWNLOAD ... não é do código" (duas fontes, espera crescente).
+      - name: PostgREST (cache ou download)
+        run: python3 -I supabase/testes/baixar_postgrest.py
 
       - name: Dependências do app
         working-directory: app
@@ -59,7 +81,7 @@ jobs:
         working-directory: app
         # Mesma versão do ambiente das sessões do Claude. --no-save: não entra no package.json.
         run: |
-          npm install --no-save playwright@1.63.0
+          npm install --no-save playwright@${PLAYWRIGHT_VERSAO}
           # O runner já traz as bibliotecas do Chromium; o --with-deps só baixa fontes extras do
           # servidor do Ubuntu. Se ele estiver fora do ar, segue só com o Chromium (não trava o PR).
           timeout 240 npx playwright install --with-deps chromium || npx playwright install chromium

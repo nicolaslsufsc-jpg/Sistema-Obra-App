@@ -11,7 +11,7 @@
 import Dexie from 'dexie'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BancoLocal, ItemFila, Linha } from './banco_local'
-import { erroDoArmazenamento, erroDoBanco, type ErroServidor } from './erros'
+import { erroDoArmazenamento, erroDoBanco, faltaNoServidor, type ErroServidor } from './erros'
 import { compararHoras, horaMenos } from './tempo'
 
 export const MARGEM_BAIXA_MS = 5 * 60 * 1000
@@ -68,17 +68,47 @@ export interface ResultadoEnvio {
   comErro: number
   /** Preenchido quando a fila parou por erro transitório (ex.: sem internet). */
   parouPor?: ErroServidor
+  /**
+   * Registros que ficaram esperando porque o servidor ainda não tem a tabela ou a coluna (S1, 29/11/2026).
+   * Continuam na fila e sobem sozinhos quando a migração entrar. Ausente = nenhum.
+   */
+  esperandoServidor?: number
 }
 
 export interface ResultadoBaixa {
   recebidos: number
   porTabela: Record<string, number>
   erro?: ErroServidor
+  /** Tabelas que o servidor ainda não tem (S2): não é erro da rodada; as outras chegam normalmente. */
+  tabelasAusentes?: string[]
 }
 
 export interface ResultadoSincronizacao {
   envio: ResultadoEnvio
   baixa: ResultadoBaixa
+}
+
+/**
+ * S3 (29/11/2026): rodadas seguidas com erro do servidor (5xx) no mesmo registro antes de a fila desistir dele.
+ * Antes, um registro em que o servidor falhava sempre prendia para sempre tudo o que foi marcado depois.
+ */
+export const LIMITE_FALHAS_SERVIDOR = 5
+
+/** Cabeçalho com a hora do aparelho no envio (S4): o servidor mede o erro do relógio e corrige a hora da marcação. */
+export const CABECALHO_RELOGIO = 'x-relogio-aparelho'
+
+/** Erro do próprio servidor (5xx). Sem internet (status 0) e sem resposta (prazo) não são. */
+function ehFalhaDoServidor(e: ErroServidor): boolean {
+  return e.gravidade === 'transitorio' && (e.status ?? 0) >= 500
+}
+
+/** O motivo que a lista de recusados mostra. */
+function falhouDemais(e: ErroServidor): ErroServidor {
+  return {
+    gravidade: 'permanente',
+    mensagem: `o servidor falhou ${LIMITE_FALHAS_SERVIDOR} vezes seguidas neste registro (${e.mensagem}). Ele continua guardado no aparelho; avise o administrador`,
+    status: e.status,
+  }
 }
 
 const SEM_LOGIN: ErroServidor = { gravidade: 'transitorio', mensagem: 'sem login válido neste momento' }
@@ -102,6 +132,8 @@ export class Sincronizador {
   private atual: { chave: string; promessa: Promise<ResultadoSincronizacao> } | null = null
   /** Fila de sincronizações: uma termina antes da outra começar. */
   private cadeia: Promise<unknown> = Promise.resolve()
+  /** Quem quer saber de cada registro novo neste aparelho (S9: usarSincronizacao envia logo depois). */
+  private readonly ouvintes = new Set<(usuarioId: string) => void>()
 
   constructor(o: OpcoesSincronizador) {
     this.banco = o.banco
@@ -132,7 +164,28 @@ export class Sincronizador {
     this.conferirTabela(tabela)
     const linha = await this.montarLinha(obraId, usuarioId, campos)
     await this.gravarPendente(tabela, linha)
+    this.avisarRegistro(usuarioId)
     return linha
+  }
+
+  /**
+   * Chama `f` a cada registro novo gravado neste aparelho (registrar, registrarVarios, registrarArquivo), depois
+   * de gravado. Devolve a função que para de ouvir. S9 (29/11/2026): a sincronização envia logo depois do toque,
+   * em vez de esperar a rodada de 1 ou 5 min.
+   */
+  aoRegistrar(f: (usuarioId: string) => void): () => void {
+    this.ouvintes.add(f)
+    return () => this.ouvintes.delete(f)
+  }
+
+  private avisarRegistro(usuarioId: string) {
+    for (const f of this.ouvintes) {
+      try {
+        f(usuarioId)
+      } catch (e) {
+        console.error('Sincronização: aviso de registro falhou', e)
+      }
+    }
   }
 
   /**
@@ -163,6 +216,7 @@ export class Sincronizador {
         })),
       )
     })
+    this.avisarRegistro(usuarioId)
     return linhas
   }
 
@@ -179,23 +233,57 @@ export class Sincronizador {
     conteudo: Blob,
     nomeOriginal: string,
   ): Promise<Linha> {
+    return (await this.registrarArquivoCom(obraId, usuarioId, modulo, conteudo, nomeOriginal, [])).arquivo
+  }
+
+  /**
+   * O arquivo e as linhas que apontam para ele (ex.: `fvs_fotos` com `arquivo_id`), numa transação só no aparelho:
+   * entram todos ou nenhum (S7, 29/11/2026). Antes eram duas gravações, e o app fechado entre elas deixava a foto
+   * subir sem a ligação (a NC ficava sem foto). `campos(arquivo)` recebe a linha do arquivo (use `arquivo.id`).
+   * Na fila, o arquivo vem antes das ligadas, que vão na ordem dada.
+   */
+  async registrarArquivoCom(
+    obraId: string,
+    usuarioId: string,
+    modulo: string,
+    conteudo: Blob,
+    nomeOriginal: string,
+    ligadas: readonly { tabela: string; campos: (arquivo: Linha) => Record<string, unknown> }[],
+  ): Promise<{ arquivo: Linha; ligadas: Linha[] }> {
     if (!/^[a-z_]+$/.test(modulo)) throw new Error(`Nome de módulo inválido: ${modulo}`)
+    for (const l of ligadas) this.conferirTabela(l.tabela)
     const id = crypto.randomUUID()
     const extensao = (/\.[a-z0-9]{1,8}$/i.exec(nomeOriginal)?.[0] ?? '').toLowerCase()
     const caminho = `${obraId}/${modulo}/${id}${extensao}`
     const bytes = await conteudo.arrayBuffer()
     const tipo = conteudo.type || 'application/octet-stream'
-    const linha = await this.montarLinha(obraId, usuarioId, {
-      id,
-      caminho,
-      nome_original: nomeOriginal,
-      hash: await sha256Hex(bytes),
-      tamanho: bytes.byteLength,
-      tipo,
+    const hash = await sha256Hex(bytes)
+    const dispositivo = await this.banco.dispositivoId()
+    const arquivo = this.linhaCom(obraId, usuarioId, { id, caminho, nome_original: nomeOriginal, hash, tamanho: bytes.byteLength, tipo }, dispositivo)
+    const outras = ligadas.map((l) => ({ tabela: l.tabela, linha: this.linhaCom(obraId, usuarioId, l.campos(arquivo), dispositivo) }))
+    const b = this.banco
+    const criadoEm = new Date().toISOString()
+    const itemDa = (tabela: string, linha: Linha, arq?: ItemFila['arquivo']): ItemFila => ({
+      usuario_id: linha.usuario_id,
+      obra_id: linha.obra_id,
+      tabela,
+      id: linha.id,
+      linha,
+      arquivo: arq,
+      estado: 'pendente',
+      tentativas: 0,
+      criado_em: criadoEm,
     })
     // ArrayBuffer (e não Blob): é guardado de forma confiável em qualquer IndexedDB.
-    await this.gravarPendente('arquivos', linha, { caminho, tipo, tamanho: bytes.byteLength }, bytes)
-    return linha
+    await b.transaction('rw', b.registros, b.fila, b.conteudos, async () => {
+      await b.registros.bulkPut(
+        [{ tabela: 'arquivos', linha: arquivo }, ...outras].map((x) => ({ tabela: x.tabela, id: x.linha.id, obra_id: x.linha.obra_id, linha: x.linha, pendente: 1 as const })),
+      )
+      await b.conteudos.put({ id, bytes })
+      await b.fila.bulkAdd([itemDa('arquivos', arquivo, { caminho, tipo, tamanho: bytes.byteLength }), ...outras.map((x) => itemDa(x.tabela, x.linha))])
+    })
+    this.avisarRegistro(usuarioId)
+    return { arquivo, ligadas: outras.map((x) => x.linha) }
   }
 
   // -------------------------------------------------------------------
@@ -208,15 +296,26 @@ export class Sincronizador {
     let comErro = 0
     if (itens.length === 0) return { enviados, comErro }
 
+    // S1: tabela (ou coluna) que o servidor ainda não tem. Os registros dela esperam nesta rodada; as outras seguem.
+    const ausentes = new Set<string>()
+    let esperando = 0
+    const resultado = (r: ResultadoEnvio): ResultadoEnvio => (esperando ? { ...r, esperandoServidor: esperando } : r)
+
     let i = 0
     while (i < itens.length) {
-      if (!(await this.temSessao(usuarioId))) return { enviados, comErro, parouPor: SEM_LOGIN }
+      if (!(await this.temSessao(usuarioId))) return resultado({ enviados, comErro, parouPor: SEM_LOGIN })
       const item = itens[i]
+      if (ausentes.has(item.tabela)) {
+        esperando++
+        i++
+        continue
+      }
 
       if (item.arquivo) {
-        const erro = await this.enviarArquivo(item)
+        let erro = await this.enviarArquivo(item)
+        if (erro && (await this.desistiuDoServidor([item], erro))) erro = await this.recusarPorFalhas(item, erro)
         if (!erro) enviados++
-        else if (erro.gravidade === 'transitorio') return { enviados, comErro, parouPor: erro }
+        else if (erro.gravidade === 'transitorio') return resultado({ enviados, comErro, parouPor: erro })
         else comErro++
         i++
         continue
@@ -231,29 +330,34 @@ export class Sincronizador {
       if (!erro) {
         await this.confirmar(lote)
         enviados += lote.length
-      } else if (erro.gravidade === 'transitorio') {
-        return { enviados, comErro, parouPor: erro }
+      } else if (faltaNoServidor(erro)) {
+        ausentes.add(item.tabela)
+        esperando += lote.length
+      } else if (erro.gravidade === 'transitorio' && !(await this.desistiuDoServidor(lote, erro))) {
+        return resultado({ enviados, comErro, parouPor: erro })
       } else if (lote.length === 1) {
-        await this.marcarErro(lote[0], erro)
+        await this.marcarErro(lote[0], erro.gravidade === 'transitorio' ? falhouDemais(erro) : erro)
         comErro++
       } else {
-        // Um item do lote é inválido: manda um por um para achar qual.
+        // Um item do lote é inválido (ou o servidor falha sempre nele): manda um por um para achar qual.
         for (const x of lote) {
           const e = await this.inserir(x.tabela, [x.linha])
           if (!e) {
             await this.confirmar([x])
             enviados++
-          } else if (e.gravidade === 'transitorio') {
-            return { enviados, comErro, parouPor: e }
+          } else if (faltaNoServidor(e)) {
+            esperando++
+          } else if (e.gravidade === 'transitorio' && !ehFalhaDoServidor(e)) {
+            return resultado({ enviados, comErro, parouPor: e })
           } else {
-            await this.marcarErro(x, e)
+            await this.marcarErro(x, ehFalhaDoServidor(e) ? falhouDemais(e) : e)
             comErro++
           }
         }
       }
       i = j
     }
-    return { enviados, comErro }
+    return resultado({ enviados, comErro })
   }
 
   private async enviarArquivo(item: ItemFila): Promise<ErroServidor | null> {
@@ -296,11 +400,12 @@ export class Sincronizador {
   private async inserir(tabela: string, linhas: Linha[]): Promise<ErroServidor | null> {
     const controle = new AbortController()
     try {
+      const pedido = this.cliente.from(tabela).upsert(linhas, { onConflict: 'id', ignoreDuplicates: true, defaultToNull: false })
+      // S4 (29/11/2026): a hora do aparelho neste instante. O servidor corrige criado_em_dispositivo pelo erro do
+      // relógio (migração 20261129200000). Cliente de teste sem setHeader segue sem o cabeçalho.
+      const comRelogio = typeof pedido.setHeader === 'function' ? pedido.setHeader(CABECALHO_RELOGIO, new Date().toISOString()) : pedido
       const r = await comPrazo(
-        this.cliente
-          .from(tabela)
-          .upsert(linhas, { onConflict: 'id', ignoreDuplicates: true, defaultToNull: false })
-          .abortSignal(controle.signal),
+        comRelogio.abortSignal(controle.signal),
         this.prazoMs,
         () => controle.abort(),
       )
@@ -323,6 +428,31 @@ export class Sincronizador {
     })
   }
 
+  /**
+   * S3 (29/11/2026): erro do servidor (5xx) conta uma rodada para cada item do lote. Devolve true quando algum
+   * deles já chegou a LIMITE_FALHAS_SERVIDOR rodadas seguidas: aí a fila desiste dele em vez de parar de novo.
+   */
+  private async desistiuDoServidor(itens: ItemFila[], erro: ErroServidor): Promise<boolean> {
+    if (!ehFalhaDoServidor(erro)) return false
+    let maior = 0
+    await this.banco.transaction('rw', this.banco.fila, async () => {
+      for (const x of itens) {
+        const n = (x.falhas_servidor ?? 0) + 1
+        x.falhas_servidor = n
+        maior = Math.max(maior, n)
+        await this.banco.fila.update(x.seq!, { falhas_servidor: n })
+      }
+    })
+    return maior >= LIMITE_FALHAS_SERVIDOR
+  }
+
+  /** Arquivo em que o servidor falha sempre: fica recusado (nada é apagado), a fila segue. */
+  private async recusarPorFalhas(item: ItemFila, erro: ErroServidor): Promise<ErroServidor> {
+    const recusa = falhouDemais(erro)
+    await this.marcarErro(item, recusa)
+    return recusa
+  }
+
   private async marcarErro(item: ItemFila, erro: ErroServidor): Promise<void> {
     const detalhe = erro.codigo ? `${erro.mensagem} (${erro.codigo})` : erro.mensagem
     await this.banco.fila.update(item.seq!, { estado: 'erro', erro: detalhe, tentativas: item.tentativas + 1 })
@@ -338,6 +468,7 @@ export class Sincronizador {
    */
   async baixar(obraId: string, usuarioId?: string): Promise<ResultadoBaixa> {
     const porTabela: Record<string, number> = {}
+    const ausentes: string[] = []
     let recebidos = 0
     if (usuarioId && !(await this.temSessao(usuarioId))) return { recebidos, porTabela, erro: SEM_LOGIN }
     const geracao = await this.banco.geracao()
@@ -347,18 +478,24 @@ export class Sincronizador {
         const r = await this.baixarTabela(obraId, tabela, geracao)
         porTabela[tabela] = r.recebidos
         recebidos += r.recebidos
+        if (r.erro && faltaNoServidor(r.erro)) {
+          // S2: o servidor ainda não tem a tabela. Não é erro da rodada; o resto do bloco (os filhos dela) espera.
+          ausentes.push(tabela)
+          return undefined
+        }
         if (r.erro) return r.erro
       }
       return undefined
     }
     const [primeiro, ...resto] = this.blocos
+    const com = (r: ResultadoBaixa): ResultadoBaixa => (ausentes.length ? { ...r, tabelasAusentes: ausentes } : r)
     const erroPrimeiro = primeiro ? await baixarBloco(primeiro) : undefined
-    if (erroPrimeiro) return { recebidos, porTabela, erro: erroPrimeiro }
+    if (erroPrimeiro) return com({ recebidos, porTabela, erro: erroPrimeiro })
     // Os módulos ao mesmo tempo: no celular, cada pedido espera a ida e volta ao servidor, e
     // uma tabela por vez somava essas esperas. Erro num módulo não impede os outros de baixar.
     const erros = await Promise.all(resto.map(baixarBloco))
     const erro = erros.find((e) => e !== undefined)
-    return erro ? { recebidos, porTabela, erro } : { recebidos, porTabela }
+    return com(erro ? { recebidos, porTabela, erro } : { recebidos, porTabela })
   }
 
   private async baixarTabela(
@@ -498,7 +635,7 @@ export class Sincronizador {
   async tentarDeNovo(usuarioId: string): Promise<number> {
     const comErro = await this.itensComErro(usuarioId)
     await this.banco.transaction('rw', this.banco.fila, async () => {
-      for (const item of comErro) await this.banco.fila.update(item.seq!, { estado: 'pendente', erro: undefined })
+      for (const item of comErro) await this.banco.fila.update(item.seq!, { estado: 'pendente', erro: undefined, falhas_servidor: 0 })
     })
     return comErro.length
   }

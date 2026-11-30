@@ -5,6 +5,13 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
 
+## 29/11/2026 (fim da tarde): FVS no computador gravando (respostas do Nicolas, pelo Professor)
+
+- Branch `fvs/pc-gravando-29-11`, saída da `trabalho` (48d6dca). Um commit por pedaço, sem push.
+- Lote: C ou NA na confirmação (um dos dois por lote), só o engenheiro (`podeConferirEmLote`). Reprovação nunca em lote.
+- Editor de fichas (aba "Fichas"): revisão nova = linha nova em `fichas_modelo`, número de item nunca reaproveitado, diferença calculada, aviso "cópia de trabalho da obra". Migração `20261129170000_fvs_fichas_motivo.sql` (só a coluna `motivo`) e teste SQL; não aplicada.
+- Documentos emitidos (aba "Documentos"): pastas obra → pavimento → grupo → ficha; relatório do pavimento e do grupo, ficha e histórico do local; lista com filtro e "gerar de novo igual" (retrato até a hora). Migração `20261129180000_fvs_documentos_emitidos.sql` e teste SQL; não aplicada. Tabela na sincronização só com a chave.
+
 ## 29/11/2026 (tarde): FVS no computador, desenho e protótipo (pedido do Nicolas, pelo Professor)
 
 - Branch `fvs/pc-desenho-29-11`, saída da `trabalho` (3dda5ec). Sem migração, sem núcleo.

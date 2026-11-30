@@ -103,8 +103,14 @@ def main(argv: list[str] | None = None) -> int:
     ic.FICHA_DO_TIPO.update(dict(zip(("P", "V"), codigos)))
     obra = args.obra.upper()
     try:
-        if args.com_locais and not args.so_conferir and servidor_da_obra(args.url, URL_PADRAO):
-            raise ic.ErroImportacao("--com-locais ainda não grava no servidor da obra: só no de testes (--url), até o Nicolas liberar.")
+        if args.com_locais and not args.so_conferir:
+            # só o servidor de testes: lista de permitidos (destino_seguro, 29/11/2026), e conecta na URL conferida
+            import destino_seguro
+
+            try:
+                args.url = destino_seguro.conferir_destino(args.url)
+            except destino_seguro.DestinoRecusado as e:
+                raise ic.ErroImportacao(f"--com-locais ainda não grava no servidor da obra: só no de testes (--url), até o Nicolas liberar ({e}).") from e
         if obra != "TESTE" and not args.so_conferir and not args.empresa_autorizou:
             raise ic.ErroImportacao(f"registros da {obra} só sobem com --empresa-autorizou.")
         dados = leitura.ler_pasta(pathlib.Path(args.pasta))

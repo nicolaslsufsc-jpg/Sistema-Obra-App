@@ -1,4 +1,6 @@
 // Tabelas do módulo FVS (supabase/migrations/20261104100000_fvs.sql), pais antes dos filhos.
+import { FVS_PC_LIGADO } from './pc/ligado'
+
 export const TABELAS_FVS = ['fichas_modelo', 'plantas', 'fvs_eventos', 'fvs_fotos'] as const
 
 /**
@@ -31,3 +33,14 @@ export const NOMES_RECINTO_LIGADO: boolean = import.meta.env.VITE_TESTE_MODULOS_
 
 /** Nome de recinto dado no app. Bloco à parte, no fim: num servidor sem a migração, só ele dá erro. */
 export const TABELAS_FVS_NOMES_RECINTO = ['fvs_nomes_recinto'] as const
+
+/**
+ * Liga a lista de documentos emitidos da FVS no computador (migração 20261129180000_fvs_documentos_emitidos.sql,
+ * 29/11/2026). A mesma chave da FVS no computador (FVS_PC_LIGADO, pc/ligado.ts): hoje só o build de testes
+ * (VITE_TESTE_MODULOS_FORA_DO_MENU=1, servidor de testes com a migração). Desligada, a tabela fica fora da
+ * sincronização e a aba não aparece.
+ */
+export const DOCUMENTOS_EMITIDOS_LIGADO: boolean = FVS_PC_LIGADO
+
+/** Documentos emitidos da FVS. Bloco à parte, no fim: num servidor sem a migração, só ele dá erro. */
+export const TABELAS_FVS_DOCUMENTOS = ['fvs_documentos_emitidos'] as const

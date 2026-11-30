@@ -64,6 +64,26 @@ suite('Projetos: protótipo em abas e grupos (bancada, Chromium)', () => {
     await contexto.close()
   }, 60_000)
 
+  it('sem a chave, um estado antigo das abas no histórico cai no painel da obra (revisor, 29/11)', async () => {
+    const contexto = await navegador.newContext({ ...NO_BRASIL, viewport: { width: 375, height: 812 } })
+    const p = await contexto.newPage()
+    await p.goto(raiz)
+    await p.getByTestId('obra-canteiro').waitFor()
+    for (const projetos of [{ nome: 'abas', aba: 'trocar' }, { nome: 'retirar-lote', entregas: ['x'] }]) {
+      // o voltar do aparelho traz um estado antigo (empilhado antes) com a tela do protótipo
+      await p.evaluate((projetos: unknown) => {
+        history.pushState({ tela: 'projetos', projetos }, '')
+        history.pushState({ tela: 'projetos', projetos: { nome: 'obra' } }, '')
+        history.back()
+      }, projetos)
+      await p.waitForTimeout(400)
+      await p.getByTestId('obra-canteiro').waitFor()
+      expect(await p.getByTestId('aba-trocar').count()).toBe(0)
+      expect(await p.getByTestId('abas-form-retirar').count()).toBe(0)
+    }
+    await contexto.close()
+  }, 60_000)
+
   for (const [nome, largura, altura] of [
     ['celular', 375, 812],
     ['tablet', 768, 1024],
@@ -101,8 +121,9 @@ suite('Projetos: protótipo em abas e grupos (bancada, Chromium)', () => {
         await trocar.first().tap()
         await p.getByTestId('abas-grupo-aberto').waitFor()
         expect(await p.getByTestId('abas-trocar-pessoa').count()).toBe(1)
-        expect(await p.getByTestId('abas-retirar-lote').innerText()).toBe('Retirar 5 cópias velhas')
-        expect(await p.getByTestId('abas-entregar-nova').innerText()).toBe('Entregar a nova (5)')
+        // um botão só para a troca; "Só retirar" fica num link discreto (Nicolas, 29/11)
+        expect(await p.getByTestId('abas-trocar').innerText()).toBe('Trocar 5 cópias')
+        expect(await p.getByTestId('abas-retirar-lote').innerText()).toBe('Só retirar')
         estouros.push(await estouro(p))
         await foto('1b-trocar-grupo')
         await p.getByTestId('abas-retirar-lote').tap()
@@ -250,6 +271,64 @@ suite('Projetos: protótipo em abas e grupos (bancada, Chromium)', () => {
       await contexto.close()
     }, 120_000)
   }
+
+  for (const [nome, largura, altura] of [
+    ['celular', 375, 812],
+    ['tablet', 768, 1024],
+  ] as const) {
+    it(`${nome}: Trocar devolve as velhas e entrega as novas num registro só, sem assinatura na devolução`, async () => {
+      const contexto = await navegador.newContext({ ...NO_BRASIL, viewport: { width: largura, height: altura }, hasTouch: true, isMobile: largura < 700 })
+      const p = await contexto.newPage()
+      const erros: string[] = []
+      const dialogos: string[] = []
+      p.on('pageerror', (e: Error) => erros.push(e.message))
+      p.on('dialog', (d: any) => {
+        dialogos.push(d.message())
+        d.accept()
+      })
+      await p.goto(`${raiz}&base=exe&muitas=1&abas=1`)
+      await p.getByTestId('abas-trocar-resumo').waitFor()
+      const antes = Number((await p.getByTestId('abas-trocar-resumo').innerText()).match(/^(\d+)/)![1])
+      await p.getByTestId('abas-grupo').filter({ hasText: 'LO/Vigas · Pilotis' }).first().tap()
+      await p.getByTestId('abas-trocar').tap()
+      // o formulário da entrega já sabe a empresa, a pessoa e as 5 velhas que voltam
+      await p.getByTestId('entrega-troca').waitFor()
+      expect(await p.getByTestId('entrega-troca').innerText()).toMatch(/Voltam nesta troca \(5\)/)
+      expect(await p.getByTestId('entrega-nome').inputValue()).toBe('João')
+      expect(await p.getByRole('button', { name: 'Registrar troca' }).count()).toBe(1)
+      expect(await estouro(p)).toBeLessThanOrEqual(0)
+      if (PRINTS) await p.screenshot({ path: path.join(PRINTS, `1d-trocar-formulario-${nome}.png`), fullPage: true })
+      await p.getByRole('button', { name: 'Registrar troca' }).tap()
+      await p.getByText('Devolução de 5 cópias velhas registrada', { exact: false }).first().waitFor({ timeout: 15_000 })
+      expect(dialogos.join(' ')).toMatch(/devolução de 5 cópias velhas .*sem assinatura/)
+      // de volta às abas: o grupo do Pilotis saiu da troca (as 5 velhas voltaram)
+      await p.goBack()
+      await p.goBack()
+      await p.getByTestId('abas-trocar-resumo').waitFor()
+      const depois = Number((await p.getByTestId('abas-trocar-resumo').innerText()).match(/^(\d+)/)![1])
+      expect(depois).toBe(antes - 5)
+      expect(await p.getByTestId('abas-grupo').filter({ hasText: 'LO/Vigas · Pilotis' }).count()).toBe(0)
+      expect(erros).toEqual([])
+      await contexto.close()
+    }, 90_000)
+  }
+
+  it('servidor sem entregas: a ficha importada no aparelho entra nas contas das abas (celular 375)', async () => {
+    const contexto = await navegador.newContext({ ...NO_BRASIL, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })
+    const p = await contexto.newPage()
+    const erros: string[] = []
+    p.on('pageerror', (e: Error) => erros.push(e.message))
+    await p.goto(`${raiz}&base=exe&entregas=nao&abas=1`)
+    await p.getByTestId('abas-ficha').waitFor()
+    expect(await p.getByTestId('abas-ficha').innerText()).toMatch(/da ficha importada neste aparelho/)
+    expect(await p.locator('.pj-titulo .discreto').innerText()).not.toMatch(/^EXE · 0 cópias/)
+    await p.getByTestId('aba-quem').tap()
+    await p.getByTestId('abas-quem-resumo').waitFor()
+    expect(await p.getByTestId('abas-empresa').count()).toBeGreaterThan(0)
+    expect(await estouro(p)).toBeLessThanOrEqual(0)
+    expect(erros).toEqual([])
+    await contexto.close()
+  }, 60_000)
 
   it('com a chave, no celular e no tablet (toque) o gestor não vê Cadastros', async () => {
     for (const [largura, altura] of [

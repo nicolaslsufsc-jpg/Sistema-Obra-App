@@ -26,6 +26,43 @@ beforeEach(async () => {
   await apagarBancoDoCanteiro()
 })
 
+describe('migração do banco do aparelho (29/11/2026)', () => {
+  it('mapa guardado na versão 1 abre na versão 2 sem perder nada', async () => {
+    await apagarBancoDoCanteiro()
+    // o aparelho como estava em 27/11: banco na versão 1, setor sem cor e sem altura
+    const antigo = new Dexie('sistema-obra-canteiro')
+    antigo.version(1).stores({ mapas: 'chave, obraId' })
+    const itensV1 = [
+      { id: 's', tipo: 'setor', x: 500, y: 300, giro: 0, tamanho: 200, nome: 'Setor A' },
+      { id: 'g', tipo: 'grua', x: 100, y: 100, giro: 15, tamanho: 150, nome: 'Grua 1' },
+      { id: 'c', tipo: 'caminho', x: 50, y: 0, giro: 0, tamanho: 0, nome: 'Rota', pontos: [[0, 0], [100, 0]], cor: 'azul' },
+    ]
+    await antigo.table('mapas').bulkPut([
+      { chave: `${OBRA}|${FOLHA_GERAL}`, obraId: OBRA, folhaId: FOLHA_GERAL, fundo: FUNDO_GRADE, itens: itensV1, atualizadoEm: '2026-11-27T10:00:00.000Z' },
+      { chave: `${OBRA}|${PAV}|f2`, obraId: OBRA, folhaId: PAV, mapaId: 'f2', nome: 'Fase acabamento', fundo: FUNDO_GRADE, itens: itensV1.slice(1), atualizadoEm: '2026-11-27T10:00:00.000Z' },
+    ])
+    antigo.close()
+
+    // o módulo abre o banco: a versão 2 migra os mapas uma vez
+    const lido = await lerMapa(OBRA, FOLHA_GERAL)
+    expect(lido.itens.map((i) => i.id)).toEqual(['s', 'g', 'c'])
+    expect(lido.itens[0]).toMatchObject({ tipo: 'setor', cor: 'azul', alto: 120, nome: 'Setor A', tamanho: 200 })
+    expect(lido.itens[1]).toEqual(itensV1[1])
+    expect((await mapasDaFolha(OBRA, PAV)).map((m) => m.nome)).toEqual([NOME_DO_PRINCIPAL, 'Fase acabamento'])
+    expect((await lerMapa(OBRA, PAV, 'f2')).itens).toHaveLength(2)
+
+    // e o que está gravado no aparelho já é o formato novo
+    const depois = new Dexie('sistema-obra-canteiro')
+    await depois.open()
+    const gravado = await depois.table('mapas').get(`${OBRA}|${FOLHA_GERAL}`)
+    expect(depois.verno).toBe(2)
+    expect(gravado.versao).toBe(2)
+    expect(gravado.itens[0]).toMatchObject({ cor: 'azul', alto: 120 })
+    expect(gravado.atualizadoEm).toBe('2026-11-27T10:00:00.000Z')
+    depois.close()
+  })
+})
+
 describe('guardar e ler', () => {
   it('folha nunca usada: vazia e sem fundo escolhido', async () => {
     expect(await lerMapa(OBRA, FOLHA_GERAL)).toEqual({ fundo: null, itens: [] })

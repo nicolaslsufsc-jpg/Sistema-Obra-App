@@ -38,7 +38,8 @@ describe('desenho das figuras', () => {
   it('sem nome não há texto; o nome do setor vai dentro, gira com ele e encolhe para caber', () => {
     expect(svgDoItem({ ...grua, nome: '' })).not.toContain('<text')
     const setor = (nome: string) => svgDoItem({ id: 's', tipo: 'setor', x: 500, y: 300, giro: 90, tamanho: 200, nome })
-    expect(setor('Setor A')).toContain('<text transform="translate(500 300) rotate(90)"')
+    expect(setor('Setor A')).toContain('<g transform="translate(500 300) rotate(90)">')
+    expect(setor('Setor A')).toContain('>Setor A</text>')
     expect(letraDe(setor('A'))).toBe(26)
     expect(letraDe(setor('Setor A · Armação e fôrmas'))).toBeLessThan(13)
   })

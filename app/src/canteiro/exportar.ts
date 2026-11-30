@@ -5,7 +5,9 @@ import { figuraPorId } from './figuras'
 import { pedacosDoFundo, svgDaGrade, svgDasPecas, type PlantaDeFundo } from './fundo'
 import {
   alturaDoItem,
+  ehTexto,
   hexDaCor,
+  larguraDoItem,
   legendaDe,
   letraDoItem,
   MEIA_LINHA,
@@ -74,13 +76,15 @@ function svgDoTracado(i: ItemCanteiro, letraMin: number): string {
       (i.nome ? rotulo(i.x, Math.min(...pontos.map((p) => p[1])) + letra * 1.35, letra, i.nome, cor) : '')
     )
   }
+  // caminho: tracejado com seta; seta: cheia com seta; linha: cheia, sem seta
   const largura = MEIA_LINHA * 2
   const [mx, my] = meioDoCaminho(pontos)
+  const tracejado = i.tipo === 'caminho' ? ` stroke-dasharray="${largura * 2.5} ${largura * 1.6}"` : ''
   return (
     // contorno branco por baixo: a linha aparece em cima da planta
     `<path d="M${lista}" fill="none" stroke="#ffffff" stroke-width="${largura + 3}" stroke-linejoin="round" stroke-linecap="round"/>` +
-    `<path d="M${lista}" fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${largura * 2.5} ${largura * 1.6}"/>` +
-    `<path d="${pontaDeSeta(pontos, largura * 3.4)}" fill="${cor}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<path d="M${lista}" fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linejoin="round" stroke-linecap="round"${tracejado}/>` +
+    (i.tipo === 'linha' ? '' : `<path d="${pontaDeSeta(pontos, largura * 3.4)}" fill="${cor}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>`) +
     (i.nome ? rotulo(mx, my - largura * 1.6, letra, i.nome, cor) : '')
   )
 }
@@ -89,21 +93,49 @@ function svgDoTracado(i: ItemCanteiro, letraMin: number): string {
  * `letraMin`: tamanho mínimo da letra do nome, na medida da folha. A tela passa o equivalente a 11 px
  * (com a folha inteira no celular o nome ficava com 5 px, ilegível); a imagem exportada não passa nada.
  */
+/** Texto livre: na cor escolhida, com ou sem a caixa branca por trás; gira em volta do centro. */
+function svgDoTexto(i: ItemCanteiro): string {
+  const letra = letraDoItem(i)
+  const cor = hexDaCor(i.cor)
+  const w = larguraDoItem(i)
+  const h = alturaDoItem(i)
+  const caixa = i.fundo
+    ? `<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(letra * 0.25)}" fill="#ffffff" fill-opacity="0.92" stroke="${cor}" stroke-width="${n(Math.max(1, letra * 0.07))}"/>`
+    : ''
+  const contorno = i.fundo ? '' : ` stroke="#ffffff" stroke-width="${n(letra * 0.22)}" stroke-linejoin="round" paint-order="stroke"`
+  return (
+    `<g transform="translate(${n(i.x)} ${n(i.y)}) rotate(${i.giro})">${caixa}` +
+    `<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="${FONTE}" font-size="${n(letra)}" font-weight="700" fill="${cor}"${contorno}>${escaparXml(i.nome)}</text></g>`
+  )
+}
+
+/**
+ * Retângulo do setor: na cor escolhida, transparente, com o nome dentro, no alto (no meio ele sumia
+ * atrás das baias e pallets colocados no setor, como acontecia na área).
+ */
+function svgDoSetor(i: ItemCanteiro): string {
+  const cor = hexDaCor(i.cor)
+  const w = i.tamanho
+  const h = alturaDoItem(i)
+  const traco = n(Math.max(1.5, Math.min(w, h) * 0.02))
+  const caixa = `<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="3" fill="${cor}" fill-opacity="0.14" stroke="${cor}" stroke-width="${traco}" stroke-dasharray="${n(traco * 4)} ${n(traco * 2.7)}"/>`
+  // o nome encolhe até caber na largura (e na altura)
+  const letra = i.nome ? n(Math.min(letraDoItem(i), (w * 0.9) / (Math.max(1, i.nome.length) * 0.6), h * 0.45)) : 0
+  const nome = i.nome
+    ? `<text x="0" y="${n(-h / 2 + Math.min(letra * 0.95, h / 2))}" text-anchor="middle" dominant-baseline="central" font-family="${FONTE}" font-size="${letra}" font-weight="700" fill="${cor}" stroke="#ffffff" stroke-width="${n(letra * 0.22)}" stroke-linejoin="round" paint-order="stroke">${escaparXml(i.nome)}</text>`
+    : ''
+  return `<g transform="translate(${n(i.x)} ${n(i.y)}) rotate(${i.giro})">${caixa}${nome}</g>`
+}
+
 export function svgDoItem(i: ItemCanteiro, letraMin = 0): string {
   if (i.pontos) return svgDoTracado(i, letraMin)
+  if (ehTexto(i)) return svgDoTexto(i)
+  if (i.tipo === 'setor') return svgDoSetor(i)
   const f = figuraPorId(i.tipo)
   if (!f) return ''
   const h = alturaDoItem(i)
   const desenho = `<g transform="translate(${n(i.x)} ${n(i.y)}) rotate(${i.giro}) translate(${n(-i.tamanho / 2)} ${n(-h / 2)}) scale(${n(i.tamanho / f.vb[0])})">${f.svg}</g>`
   if (!i.nome) return desenho
-  // setor: o nome vai dentro da área, gira com ela e a letra encolhe até caber na largura
-  if (i.tipo === 'setor') {
-    const letra = n(Math.min(letraDoItem(i), (i.tamanho * 0.9) / (Math.max(1, i.nome.length) * 0.6)))
-    return (
-      desenho +
-      `<text transform="translate(${n(i.x)} ${n(i.y)}) rotate(${i.giro})" text-anchor="middle" dominant-baseline="central" font-family="${FONTE}" font-size="${letra}" font-weight="700" fill="#14406b">${escaparXml(i.nome)}</text>`
-    )
-  }
   // nas outras figuras, embaixo e sempre na horizontal
   const letra = Math.max(letraDoItem(i), letraMin)
   return desenho + rotulo(i.x, i.y + meiaAlturaGirada(i) + letra * 1.05, letra, i.nome)
@@ -122,6 +154,10 @@ export function svgDosItens(itens: readonly ItemCanteiro[], letraMin = 0): strin
 /** O símbolo de uma linha da legenda, dentro de uma caixa de `w` x `h` com o canto em (x, y). */
 function simboloDaLegenda(l: LinhaDaLegenda, x: number, y: number, w: number, h: number): string {
   const f = figuraPorId(l.tipo)
+  if (l.tipo === 'setor') {
+    const cor = hexDaCor(l.cor)
+    return `<rect x="${n(x + 2)}" y="${n(y + 3)}" width="${n(w - 4)}" height="${n(h - 6)}" rx="2" fill="${cor}" fill-opacity="0.14" stroke="${cor}" stroke-width="2" stroke-dasharray="6 4"/>`
+  }
   if (f) {
     const esc = Math.min(w / f.vb[0], h / f.vb[1])
     return `<g transform="translate(${n(x + (w - f.vb[0] * esc) / 2)} ${n(y + (h - f.vb[1] * esc) / 2)}) scale(${n(esc)})">${f.svg}</g>`
@@ -129,8 +165,9 @@ function simboloDaLegenda(l: LinhaDaLegenda, x: number, y: number, w: number, h:
   const cor = hexDaCor(l.cor)
   if (l.tipo === 'area') return `<rect x="${n(x + 2)}" y="${n(y + 2)}" width="${n(w - 4)}" height="${n(h - 4)}" fill="${cor}" fill-opacity="0.2" stroke="${cor}" stroke-width="2"/>`
   const meio = y + h / 2
+  if (l.tipo === 'linha') return `<path d="M${n(x + 2)} ${n(meio)}H${n(x + w - 2)}" stroke="${cor}" stroke-width="4" stroke-linecap="round"/>`
   return (
-    `<path d="M${n(x + 2)} ${n(meio)}H${n(x + w - 8)}" stroke="${cor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 4"/>` +
+    `<path d="M${n(x + 2)} ${n(meio)}H${n(x + w - 8)}" stroke="${cor}" stroke-width="4" stroke-linecap="round"${l.tipo === 'caminho' ? ' stroke-dasharray="7 4"' : ''}/>` +
     `<path d="M${n(x + w)} ${n(meio)}L${n(x + w - 9)} ${n(meio - 6)}L${n(x + w - 9)} ${n(meio + 6)}Z" fill="${cor}"/>`
   )
 }

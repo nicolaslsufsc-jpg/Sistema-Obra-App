@@ -184,6 +184,36 @@ suite('sincronização sólida (riscos do plano de 18/11)', () => {
     expect(ultimo(await certo.s.linhas('teste_eventos', OBRA1), 'S5')?.resultado).toBe('C')
   })
 
+  // Levantamento de 29/11 (docs/modulos/0_nucleo_sincronizacao.md, seção 5), caso S4: o C3 só tratava o relógio
+  // adiantado. Com o relógio ATRASADO (a hora ficava, porque parece marcação feita sem internet), uma correção
+  // feita depois perdia para a marcação de antes. Desde a migração 20261129200000, o app manda a hora do aparelho
+  // no envio e o servidor corrige pelo erro do relógio.
+  it('S4: aparelho com relógio 1 h atrasado: a marcação feita depois vence', async () => {
+    const certo = aparelho(campo)
+    const atrasado = aparelho(gestor)
+    await certo.s.registrar('teste_eventos', OBRA1, campo.id, { elemento: 'S6', resultado: 'NC' })
+    await certo.s.sincronizar(OBRA1, campo.id)
+    // marcado DEPOIS, num aparelho com o relógio 1 h atrasado (marca e envia com a hora errada)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() - HORA)
+      await atrasado.s.registrar('teste_eventos', OBRA1, gestor.id, { elemento: 'S6', resultado: 'C' })
+      await atrasado.s.sincronizar(OBRA1, gestor.id)
+    } finally {
+      vi.useRealTimers()
+    }
+    await certo.s.sincronizar(OBRA1, campo.id)
+    expect(ultimo(await certo.s.linhas('teste_eventos', OBRA1), 'S6')?.resultado).toBe('C')
+  })
+
+  // Caso S1, com o PostgREST de verdade (o mesmo do teste com servidor falso em src/nucleo/sincronizacao_casos.test.ts).
+  it('S1: registro numa tabela que o servidor não tem fica esperando, não vira recusado', async () => {
+    const a = aparelho(campo, { tabelas: [...TABELAS, 'tabela_que_o_servidor_nao_tem'] })
+    await a.s.registrar('tabela_que_o_servidor_nao_tem', OBRA1, campo.id, { nome: 'Sala 1' })
+    await a.s.enviar(campo.id)
+    expect(await a.s.contarFila(campo.id)).toEqual({ pendentes: 1, comErro: 0 })
+  })
+
   // ---------------------------------------------------------------------------------------------
   // R5: fila de outra pessoa no mesmo aparelho
   // ---------------------------------------------------------------------------------------------

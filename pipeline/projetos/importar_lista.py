@@ -5,6 +5,10 @@ Uso (no PC, com internet):
     py pipeline/projetos/importar_lista.py EXE --csv "C:\\...\\05_revisoes_vigentes_autodoc_2026-11-03.csv"
     py pipeline/projetos/importar_lista.py EXE --pasta "C:\\...\\Exportacoes_Sistema_Obra\\autodoc"
 
+Servidor (29/11/2026): sem --url nem --oficial o script para. --url só aceita o servidor de testes (lista de
+permitidos, pipeline/destino_seguro.py). Para o servidor da obra: --oficial, que pede para digitar o endereço
+dele; numa rodada sem ninguém para digitar, --oficial --confirmo-oficial <host do servidor da obra>.
+
 Com --pasta, usa o CSV mais novo chamado 05_revisoes_vigentes_autodoc_AAAA-MM-DD.csv. Sem lista,
 não conclui nada: avisa e sai com código 2 (regra 11 da rotina: nunca supor que não houve revisão).
 
@@ -36,10 +40,11 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 
 import acoes  # noqa: E402
+import destino_seguro  # noqa: E402
 import autodoc_csv  # noqa: E402
 import sessao_local  # noqa: E402
 from autodoc_csv import ErroLista, RevisaoLida  # noqa: E402
-from exportar_obra import URL_PADRAO, CHAVE_PADRAO, ErroExportacao, Supabase  # noqa: E402
+from exportar_obra import CHAVE_PADRAO, ErroExportacao, Supabase  # noqa: E402
 
 NOME_LISTA = re.compile(r"^05_revisoes_vigentes_autodoc_(\d{4}-\d{2}-\d{2})\.csv$", re.I)
 FASES_CONHECIDAS = {"Liberado Obra": "LO", "Projeto Executivo": "EX"}
@@ -318,6 +323,7 @@ def importar(args) -> int:
     print(f"Lista {caminho.name} ({data_lista:%d/%m/%Y}): {len(lista.arquivos)} arquivos, {len(lidas)} revisões, "
           f"{len(lista.invalidos)} fora do padrão.")
 
+    args.url = destino_seguro.escolher_destino(args)
     sb = Supabase(args.url, args.chave)
     email = entrar(sb, args)
     obra = obra_por_codigo(sb, args.obra.upper())
@@ -385,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sem-gravar", action="store_true", help="só mostra o que mudaria; não grava nada")
     p.add_argument("--sem-perguntar", action="store_true", help="nunca pede e-mail nem código (rodadas agendadas)")
     p.add_argument("--email", help="e-mail do login (senão pergunta)")
-    p.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(p)  # --url, --oficial, --confirmo-oficial (29/11)
     p.add_argument("--chave", default=CHAVE_PADRAO, help="chave pública (publishable) do Supabase")
     args = p.parse_args(argv)
     # Saída redirecionada para arquivo no Windows vem em cp1252, que não tem "→": força UTF-8.
@@ -399,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
     except SemLista as e:
         print(f"PARADO: {e}")
         return 2
-    except (ErroLista, ErroExportacao) as e:
+    except (ErroLista, ErroExportacao, destino_seguro.DestinoRecusado) as e:
         print(f"ERRO: {e}")
         return 1
     except KeyboardInterrupt:

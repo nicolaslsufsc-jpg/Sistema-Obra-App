@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { erroDoArmazenamento, erroDoBanco } from './erros'
+import { arquivoFaltaNoServidor, erroDoArmazenamento, erroDoBanco } from './erros'
 
 describe('classificação de erros', () => {
   it('sem internet e servidor fora são transitórios', () => {
@@ -29,5 +29,15 @@ describe('classificação de erros', () => {
     expect(erroDoArmazenamento({ message: 'rls', status: 403, statusCode: '403' }).gravidade).toBe('permanente')
     expect(erroDoArmazenamento({ message: 'jwt expired', status: 400, statusCode: '401' }).gravidade).toBe('transitorio')
     expect(erroDoArmazenamento({ message: 'jwt expired', status: 400, statusCode: '403' }).gravidade).toBe('transitorio')
+  })
+})
+
+describe('arquivo que falta no servidor (S5)', () => {
+  it('reconhece o "Object not found" do armazenamento, e não a falta de internet', () => {
+    expect(arquivoFaltaNoServidor({ message: 'Object not found', status: 400, statusCode: '404' })).toBe(true)
+    expect(arquivoFaltaNoServidor({ message: 'not found', status: 404 })).toBe(true)
+    expect(arquivoFaltaNoServidor(new TypeError('Failed to fetch'))).toBe(false)
+    expect(arquivoFaltaNoServidor({ message: 'jwt expired', status: 400, statusCode: '403' })).toBe(false)
+    expect(arquivoFaltaNoServidor(null)).toBe(false)
   })
 })

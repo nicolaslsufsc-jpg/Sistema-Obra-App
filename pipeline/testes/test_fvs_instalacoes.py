@@ -585,7 +585,7 @@ class TestTrocarItens(unittest.TestCase):
             arq = pathlib.Path(d) / "f.json"
             arq.write_text(json.dumps(TestFichaComPontos().ficha(pontos="hidro")), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()) as saida:
-                r = publicar_fichas.main(["EXE", str(arq), "--trocar-itens"])
+                r = publicar_fichas.main(["EXE", str(arq), "--trocar-itens", "--oficial"])
         self.assertEqual(r, 1)
         self.assertIn("servidor da obra", saida.getvalue())
 

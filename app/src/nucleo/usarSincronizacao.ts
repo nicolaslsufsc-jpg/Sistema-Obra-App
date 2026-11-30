@@ -2,11 +2,13 @@
 // - Nunca bloqueia a tela: roda por trás e só atualiza o estado.
 // - Tenta ao abrir, quando a internet volta, quando o app volta para a frente
 //   e a cada 5 min (a cada 1 min se tiver coisa esperando envio ou se a última falhou).
+// - Logo depois de cada registro (3 s depois do último toque; S9, 29/11/2026).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { banco, conta, sincronizador } from './servicos'
 import { mensagemParaTela } from './erros'
 import type { EstadoSessao } from './conta'
 import { ehModoLocal } from './local'
+import { esperaDepoisDoToque } from './depois_do_toque'
 
 export interface EstadoSincronizacao {
   online: boolean
@@ -18,6 +20,10 @@ export interface EstadoSincronizacao {
   comErro: number
   /** Itens da fila de outra pessoa que usou este aparelho: só sobem quando ela entrar aqui (C5). */
   deOutros: number
+  /** Registros que esperam o servidor ganhar a tabela ou a coluna deles (migração ainda não aplicada; S1). */
+  esperandoServidor: number
+  /** Tabelas que o servidor ainda não tem, vistas na última baixa (S2): as outras baixam; estas esperam a migração. */
+  servidorSemTabelas: string[]
   /** Hora (ISO) da última sincronização completa sem erro. */
   ultima?: string
   /** Por que a última tentativa não foi até o fim (vazio = foi). */
@@ -38,6 +44,8 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
     pendentes: 0,
     comErro: 0,
     deOutros: 0,
+    esperandoServidor: 0,
+    servidorSemTabelas: [],
     versaoDados: 0,
   })
   const timer = useRef<ReturnType<typeof setTimeout>>()
@@ -48,8 +56,14 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
   const chaveUltima = `ultima_sincronizacao:${obraId}`
 
   const contar = useCallback(async () => {
-    const [c, deOutros] = await Promise.all([sincronizador.contarFila(usuarioId), sincronizador.contarDeOutros(usuarioId)])
-    if (ativo.current) setEstado((e) => ({ ...e, ...c, deOutros }))
+    // o modo sem conta vem junto: a contagem do toque (S9) pode chegar antes da primeira rodada, e sem
+    // conta nada "espera envio" (as telas escondem o contador quando local é true)
+    const [c, deOutros, local] = await Promise.all([
+      sincronizador.contarFila(usuarioId),
+      sincronizador.contarDeOutros(usuarioId),
+      ehModoLocal(banco),
+    ])
+    if (ativo.current) setEstado((e) => ({ ...e, ...c, deOutros, local: e.local || local }))
     return c
   }, [usuarioId])
 
@@ -91,6 +105,7 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
         return
       }
       const r = await sincronizador.sincronizar(obraId, usuarioId)
+      mudar((e) => ({ ...e, esperandoServidor: r.envio.esperandoServidor ?? 0, servidorSemTabelas: r.baixa.tabelasAusentes ?? [] }))
       const erro = r.envio.parouPor ?? r.baixa.erro
       if (!erro) {
         const agora = new Date().toISOString()
@@ -130,17 +145,26 @@ export function usarSincronizacao(usuarioId: string, obraId: string, aoPerderObr
     const aoVoltar = () => {
       if (document.visibilityState === 'visible') ciclo()
     }
+    // S9: registro novo da pessoa: o contador muda na hora e a rodada vem 3 s depois do último toque.
+    const depoisDoToque = esperaDepoisDoToque(() => void ciclo())
+    const pararDeOuvir = sincronizador.aoRegistrar((quem) => {
+      if (quem !== usuarioId || !ativo.current) return
+      contar()
+      depoisDoToque.tocar()
+    })
     window.addEventListener('online', aoMudarRede)
     window.addEventListener('offline', aoMudarRede)
     document.addEventListener('visibilitychange', aoVoltar)
     return () => {
       ativo.current = false
       clearTimeout(timer.current)
+      depoisDoToque.parar()
+      pararDeOuvir()
       window.removeEventListener('online', aoMudarRede)
       window.removeEventListener('offline', aoMudarRede)
       document.removeEventListener('visibilitychange', aoVoltar)
     }
-  }, [ciclo, contar, chaveUltima])
+  }, [ciclo, contar, chaveUltima, usuarioId])
 
   /** Dados mudaram fora da sincronização (ex.: restaurar um arquivo): as telas releem o banco. */
   const marcarDadosNovos = useCallback(() => {

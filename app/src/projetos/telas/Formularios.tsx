@@ -1,10 +1,11 @@
-import { useRef, useState } from 'preact/hooks'
+import { useMemo, useRef, useState } from 'preact/hooks'
 import type { Linha } from '../../nucleo/banco_local'
 import { guardarAssinatura } from '../assinatura'
 import { registrarDevolucao, registrarEntrega } from '../dados'
 import { COPIAS_MAXIMO, lerCopias, pessoasDaEmpresa } from '../entregar'
 import { normalizar } from '../regras'
 import { pessoaPeloNome } from '../cadastros'
+import { copiasEmCampo } from '../abas'
 import { QuadroAssinatura, type PegarAssinatura } from './Assinatura'
 import type { Contexto } from './ModuloProjetos'
 import { Campo, dataBR, rotuloRevisao, Topo } from './comum'
@@ -35,7 +36,23 @@ function CampoFoto({ foto, setFoto }: { foto: File | null; setFoto: (f: File | n
 // Entrega
 // ---------------------------------------------------------------------
 
-export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciais }: { ctx: Contexto; documentoId: string; empresaId?: string; outras?: string[] }) {
+export function FormEntrega({
+  ctx,
+  documentoId,
+  empresaId,
+  outras: outrasIniciais,
+  colaborador: colaboradorInicial,
+  devolver,
+}: {
+  ctx: Contexto
+  documentoId: string
+  empresaId?: string
+  outras?: string[]
+  /** quem recebe (a troca já sabe) */
+  colaborador?: string
+  /** troca (29/11/2026): entregas das cópias velhas que voltam na mesma hora; devolução sem assinatura, mesma data */
+  devolver?: string[]
+}) {
   const { dados, obra, usuario, voltar, trocar, recarregar, avisar } = ctx
   const doc = dados.documentoPorId.get(documentoId)
   const vigente = dados.vigentes.get(documentoId)
@@ -43,7 +60,12 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
   const empresas = dados.empresas.filter((e) => e.ativa)
 
   const [empresa, setEmpresa] = useState(empresaId ?? (empresas.length === 1 ? empresas[0].id : ''))
-  const [colaborador, setColaborador] = useState('')
+  const [colaborador, setColaborador] = useState(colaboradorInicial ?? '')
+  // troca: as cópias velhas que voltam junto (só as que ainda estão em campo)
+  const velhas = useMemo(() => {
+    const ids = new Set(devolver ?? [])
+    return ids.size ? copiasEmCampo(dados).filter((c) => ids.has(c.entrega.id)) : []
+  }, [dados, devolver])
   // quantas cópias de cada prancha: uma entrega por cópia, com a mesma assinatura (a entrega não tem quantidade)
   const [copias, setCopias] = useState('1')
   const [revisao, setRevisao] = useState(vigente?.id ?? '')
@@ -90,7 +112,10 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
     const semAssinatura = assinado ? '' : '\n\nSem assinatura de quem retira. É opcional, mas sem ela não há comprovante assinado.'
     const mais = extras.length ? ` e mais ${extras.length} ${extras.length === 1 ? 'prancha' : 'pranchas'}` : ''
     const quantas = n > 1 ? `${n} cópias de ` : ''
-    if (!confirm(`Registrar a entrega de ${quantas}${doc.codigo} ${rotuloRevisao(rev)}${mais} para ${nomeEmpresa}${colaborador.trim() ? ` (${colaborador.trim()})` : ''} em ${dataBR(data)}?${alerta}${semAssinatura}`)) return
+    const troca = velhas.length ? `
+
+E a devolução de ${velhas.length === 1 ? '1 cópia velha' : `${velhas.length} cópias velhas`} (${velhas.map((c) => `${c.documento.codigo} ${rotuloRevisao(c.revisao)}`).join(', ')}), sem assinatura.` : ''
+    if (!confirm(`Registrar a entrega de ${quantas}${doc.codigo} ${rotuloRevisao(rev)}${mais} para ${nomeEmpresa}${colaborador.trim() ? ` (${colaborador.trim()})` : ''} em ${dataBR(data)}?${troca}${alerta}${semAssinatura}`)) return
     setSalvando(true)
     // A empresa ainda tem outra cópia desta prancha? Lembrar de recolher (senão fica em CONFERIR).
     // Só revisão anterior: a vigente (ou a que está sendo entregue) em campo não é para recolher (achado de 22/11).
@@ -108,9 +133,14 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
       // uma entrega por cópia (a foto do formulário vai só na primeira)
       for (let k = 0; k < n; k++) await registrarEntrega(obra.id, usuario.id, { ...base, documento_id: doc.id, revisao_id: revisao }, k === 0 ? foto : null)
       for (const x of extras) for (let k = 0; k < n; k++) await registrarEntrega(obra.id, usuario.id, { ...base, ...x })
+      // troca: as velhas voltam no mesmo dia, sem assinatura (Nicolas, 29/11/2026)
+      for (const c of velhas) await registrarDevolucao(obra.id, usuario.id, c.entrega, { data_evento: data, observacao: '' })
       await recarregar()
-      const lembrete = antigas.length > 0 ? ` Falta recolher ${antigas.map((a) => rotuloRevisao(dados.revisaoPorId.get(String(a.revisao_id)))).join(', ')} de ${nomeEmpresa}.` : ''
-      avisar(`Entrega registrada: ${quantas}${doc.codigo} ${rotuloRevisao(rev)}${mais} para ${nomeEmpresa}${assinatura_id ? ', com assinatura' : ''}.${lembrete}`)
+      const devolvidas = velhas.length ? ` Devolução de ${velhas.length === 1 ? '1 cópia velha' : `${velhas.length} cópias velhas`} registrada.` : ''
+      const recolhidas = new Set(velhas.map((c) => c.entrega.id))
+      const faltam = antigas.filter((a) => !recolhidas.has(a.id))
+      const lembrete = faltam.length > 0 ? ` Falta recolher ${faltam.map((a) => rotuloRevisao(dados.revisaoPorId.get(String(a.revisao_id)))).join(', ')} de ${nomeEmpresa}.` : ''
+      avisar(`Entrega registrada: ${quantas}${doc.codigo} ${rotuloRevisao(rev)}${mais} para ${nomeEmpresa}${assinatura_id ? ', com assinatura' : ''}.${devolvidas}${lembrete}`)
       if (assinatura_id) trocar({ nome: 'comprovante', assinaturaId: assinatura_id })
       else trocar({ nome: 'prancha', documentoId: doc.id })
     } catch (err) {
@@ -121,7 +151,20 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
 
   return (
     <main class="tela">
-      <Topo titulo="Entregar cópia" sub={`${doc.codigo} · ${doc.titulo}`} aoVoltar={voltar} />
+      <Topo titulo={velhas.length ? 'Trocar cópias' : 'Entregar cópia'} sub={`${doc.codigo} · ${doc.titulo}`} aoVoltar={voltar} />
+      {velhas.length > 0 && (
+        <section class="pj-troca-velhas" data-testid="entrega-troca">
+          <b>Voltam nesta troca ({velhas.length})</b>
+          <ul>
+            {velhas.map((c) => (
+              <li key={c.entrega.id}>
+                {c.documento.codigo} {rotuloRevisao(c.revisao)}
+              </li>
+            ))}
+          </ul>
+          <span class="discreto">A devolução fica registrada com a data da entrega, sem assinatura.</span>
+        </section>
+      )}
       {empresas.length === 0 && (
         <p class="aviso">Sem empresas cadastradas. Peça ao gestor para cadastrar em "Empresas".</p>
       )}
@@ -215,7 +258,7 @@ export function FormEntrega({ ctx, documentoId, empresaId, outras: outrasIniciai
           <textarea value={obs} onInput={(e) => setObs(e.currentTarget.value)} maxLength={2000} rows={2} />
         </Campo>
         <button type="submit" class="principal" disabled={salvando || empresas.length === 0}>
-          {outras.length ? `Registrar entrega (${outras.length + 1} pranchas)` : 'Registrar entrega'}
+          {velhas.length ? 'Registrar troca' : outras.length ? `Registrar entrega (${outras.length + 1} pranchas)` : 'Registrar entrega'}
         </button>
       </form>
     </main>

@@ -273,8 +273,34 @@ Os números da obra de verdade ficam fora do repositório (pasta da obra no PC).
     muda) e não envia a planta igual à vigente (compara por hash, sem baixar nada).
   - Ordem: a planta de ambientes antes das instalações do mesmo pavimento.
   - Só para o servidor de testes; o da obra fica de fora até o Nicolas aprovar.
-  - Teste: `test_fvs_enviar_pacote`.
+  - **Trava por lista de permitidos (29/11):** a de antes era uma lista de proibidos (o host do servidor da obra), e o
+    revisor de segurança a furou três vezes: maiúscula e caminho, Unicode e por fim `%2e` / `%7a` no host. Agora a
+    trava é `pipeline/destino_seguro.py`, em `conferir_destino`:
+    - O host comparado é o mesmo em que o urllib conecta (`Request(url).host`, normalizado por IDNA, em minúsculas e
+      sem porta).
+    - Só passa o servidor de testes. `--permitir-host` aceita só localhost e 127.0.0.1, para os testes do PC.
+    - O servidor da obra é recusado também de forma explícita, no mesmo valor.
+    - É recusado o endereço com usuário, `@`, `%`, barra invertida, espaço, caminho, consulta ou fragmento.
+    - O script conecta na URL refeita pela trava, e não na que foi digitada.
+    - Usam a mesma função o `demo/carga_exe.py` e o `--com-locais` do `integracoes/construpoint/publicar_leitura.py`.
+  - Teste: `test_fvs_enviar_pacote` e `test_destino_seguro`.
   - Assim a geração e o teste rodam com o vigia ligado, e a janela com o vigia desligado é só para o envio.
+
+## Detalhe hidrossanitário do cômodo (29/11/2026, frente 20; pipeline feito, nada enviado)
+
+- **Pedido do Nicolas:** clicar no cômodo da ficha hidrossanitária e ver o detalhe do banheiro (planta ampliada e
+  isométrico), como no detalhe do pilar. Desenho, formato e resultados em
+  [7_instalacoes_detalhe_hidro.md](7_instalacoes_detalhe_hidro.md).
+- **Feito no pipeline (`pipeline/fvs/detalhe_hidro.py`):** recorte por grupo das pranchas de água e de esgoto (área
+  comum e casas, inclusive as de esgoto das casas, que vêm deitadas), ligação ao cômodo pelo nome, pontos clicáveis
+  da planta ampliada (sigla da legenda de alturas, ralo e caixa sifonada), `"tamanho"` e `"pontos"` em pixels da
+  imagem, e o id do registro por cômodo (`"pontos_detalhe"`) calculado só no pipeline. Formato combinado com o FVS-3.
+- **Exemplo para os testes de tela:** `pipeline/testes/exemplos/detalhe_hidro_exe/` (gerado por
+  `pipeline/fvs/exemplo_detalhe_hidro.py`) e as fichas `pipeline/fvs/fichas_detalhe_hidro.exemplo.json`.
+- **Na obra piloto:** só `--so-gerar` no PC, fora do repositório; nada enviado. Pendências de ligação e tamanho no
+  arquivo do desenho.
+- **Próximo:** a tela (FVS-3); as respostas de engenharia do Nicolas (perguntas no arquivo do desenho); as fichas
+  de verdade do item com `"pontos": "hidro"` / `"sanitario"`; o envio, numa janela com o vigia desligado.
 
 ## Vigia sempre religado (24/11/2026, achado do revisor)
 

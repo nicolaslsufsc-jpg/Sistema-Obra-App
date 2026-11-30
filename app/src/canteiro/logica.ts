@@ -1,11 +1,13 @@
 // Lógica do mapa do canteiro, sem tela e sem banco: posicionar, mover, girar, mudar o tamanho,
-// renomear, apagar, duplicar, ordem, traçados (caminho e área) e desfazer. Tudo devolve uma lista nova
-// (a anterior fica intacta: é o que o "desfazer" guarda).
+// renomear, apagar, duplicar, ordem, travar, traçados (caminho, seta, linha e área), texto livre,
+// retângulo de setor colorido e desfazer / refazer. Tudo devolve uma lista nova (a anterior fica
+// intacta: é o que o "desfazer" guarda).
 //
 // Medidas: a folha tem sempre 1000 de largura (LARGURA); a altura segue a proporção do fundo.
 // Assim o mapa não depende do tamanho da planta em pixels, e trocar o fundo mantém cada figura
 // no mesmo lugar relativo. x, y = centro da figura; tamanho = largura dela; giro em graus, horário.
 
+import { arrastarTamanho } from '../concreto/figuras'
 import { FIGURAS, figuraPorId } from './figuras'
 
 export const LARGURA = 1000
@@ -20,29 +22,50 @@ export type Ponto = [number, number]
 
 export interface ItemCanteiro {
   id: string
-  /** id da figura (figuras.ts), 'caminho' ou 'area' */
+  /** id da figura (figuras.ts), um dos TRACADOS ('caminho', 'seta', 'linha', 'area') ou 'texto' */
   tipo: string
   x: number
   y: number
   /** graus, sentido horário, 0 a 359 */
   giro: number
-  /** largura na folha */
+  /** largura na folha (no texto é 0: a largura sai do texto e da letra) */
   tamanho: number
+  /** nome escrito na folha; no texto, o próprio texto */
   nome: string
-  /** só nos traçados (caminho e área): os pontos, na medida da folha */
+  /** só nos traçados: os pontos, na medida da folha */
   pontos?: Ponto[]
-  /** só nos traçados: id de uma das CORES */
+  /** traçados, setor e texto: id de uma das CORES */
   cor?: string
+  /** só no setor (retângulo): altura na folha (a largura é `tamanho`) */
+  alto?: number
+  /** só no texto: tamanho da letra */
+  letra?: TamanhoDaLetra
+  /** só no texto: caixa branca por trás */
+  fundo?: boolean
+  /** travado: não sai do lugar, não gira, não muda e não se apaga até destravar */
+  travado?: boolean
 }
 
 /** Traçados: desenhados ponto a ponto pela pessoa, sem figura da paleta. */
 export const TRACADOS = {
   caminho: { nome: 'Caminho', minimo: 2 },
+  seta: { nome: 'Seta', minimo: 2 },
+  linha: { nome: 'Linha', minimo: 2 },
   area: { nome: 'Área', minimo: 3 },
 } as const
 export type TipoTracado = keyof typeof TRACADOS
 
-/** Cores dos traçados (a primeira é a que vem escolhida). */
+/** Texto livre (etiqueta em qualquer ponto da folha). */
+export const TEXTO = 'texto'
+export const TEXTO_PADRAO = 'Texto'
+export const LETRAS = {
+  p: { nome: 'Pequeno', curto: 'P', tamanho: 14 },
+  m: { nome: 'Médio', curto: 'M', tamanho: 22 },
+  g: { nome: 'Grande', curto: 'G', tamanho: 34 },
+} as const
+export type TamanhoDaLetra = keyof typeof LETRAS
+
+/** Cores dos traçados, do setor e do texto (a primeira é a que vem escolhida nos traçados). */
 export const CORES = [
   { id: 'laranja', nome: 'Laranja', hex: '#e8772e' },
   { id: 'azul', nome: 'Azul', hex: '#2f6fb5' },
@@ -51,13 +74,33 @@ export const CORES = [
   { id: 'roxo', nome: 'Roxo', hex: '#7b3fa0' },
   { id: 'preto', nome: 'Preto', hex: '#1f2937' },
 ] as const
+const COR_DO_SETOR = 'azul'
+const COR_DO_TEXTO = 'preto'
+/** Proporção do setor que nasce (e do setor da primeira versão, que não guardava a altura). */
+const PROPORCAO_DO_SETOR = 0.6
 
 export function hexDaCor(id: string | undefined): string {
   return (CORES.find((c) => c.id === id) ?? CORES[0]).hex
 }
 
+const corValida = (c: unknown): c is string => CORES.some((x) => x.id === c)
+
 export function ehTracado(i: Pick<ItemCanteiro, 'tipo'>): boolean {
   return i.tipo in TRACADOS
+}
+
+/** Traçado de linha aberta (caminho, seta, linha): pega-se pela linha. */
+export function ehAberto(i: Pick<ItemCanteiro, 'tipo'>): boolean {
+  return i.tipo === 'caminho' || i.tipo === 'seta' || i.tipo === 'linha'
+}
+
+export function ehTexto(i: Pick<ItemCanteiro, 'tipo'>): boolean {
+  return i.tipo === TEXTO
+}
+
+/** Tem cor própria escolhida pela pessoa. */
+export function temCor(i: Pick<ItemCanteiro, 'tipo'>): boolean {
+  return ehTracado(i) || ehTexto(i) || i.tipo === 'setor'
 }
 
 /** Item que fica por baixo das figuras e só é pego quando nenhuma figura foi: setor e área. */
@@ -78,21 +121,45 @@ export function folhaDe(largura: number, altura: number): Folha {
 
 const limitar = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
-/** Altura do item na folha (pela proporção da figura). */
-export function alturaDoItem(i: Pick<ItemCanteiro, 'tipo' | 'tamanho'>): number {
+/** Tamanho da letra do texto, na medida da folha. */
+export function letraDoTexto(i: Pick<ItemCanteiro, 'letra'>): number {
+  return LETRAS[i.letra && i.letra in LETRAS ? i.letra : 'm'].tamanho
+}
+
+/** Largura do item na folha. No texto é uma estimativa pela quantidade de letras. */
+export function larguraDoItem(i: Pick<ItemCanteiro, 'tipo' | 'tamanho' | 'nome' | 'letra' | 'fundo'>): number {
+  if (!ehTexto(i)) return i.tamanho
+  const l = letraDoTexto(i)
+  return Math.max(l, [...(i.nome || ' ')].length * l * 0.58) + (i.fundo ? l * 0.8 : 0)
+}
+
+/** Altura do item na folha (pela proporção da figura; no setor, a que a pessoa puxou). */
+export function alturaDoItem(i: Pick<ItemCanteiro, 'tipo' | 'tamanho' | 'alto' | 'letra' | 'fundo'>): number {
+  if (ehTexto(i)) return letraDoTexto(i) * (i.fundo ? 1.6 : 1.3)
+  if (i.tipo === 'setor') return i.alto ?? i.tamanho * PROPORCAO_DO_SETOR
   const f = figuraPorId(i.tipo)
   return f ? (i.tamanho * f.vb[1]) / f.vb[0] : i.tamanho
 }
 
+/** Troca um item; o travado fica como está. */
 function trocar(itens: readonly ItemCanteiro[], id: string, mudar: (i: ItemCanteiro) => ItemCanteiro): ItemCanteiro[] {
-  return itens.map((i) => (i.id === id ? mudar(i) : i))
+  return itens.map((i) => (i.id === id && !i.travado ? mudar(i) : i))
 }
 
-/** Põe uma figura na folha. Figura desconhecida não entra. O centro nunca fica fora da folha. */
+/**
+ * Põe uma figura (ou um texto) na folha. Figura desconhecida não entra. O centro nunca fica fora da
+ * folha. O setor nasce azul e com a altura da proporção dele; o texto nasce "Texto", médio, preto, com
+ * fundo branco.
+ */
 export function posicionar(itens: readonly ItemCanteiro[], tipo: string, x: number, y: number, folha: Folha, id: string): ItemCanteiro[] {
+  const cx = limitar(x, 0, folha.largura)
+  const cy = limitar(y, 0, folha.altura)
+  if (tipo === TEXTO) return [...itens, { id, tipo, x: cx, y: cy, giro: 0, tamanho: 0, nome: TEXTO_PADRAO, letra: 'm', cor: COR_DO_TEXTO, fundo: true }]
   const f = figuraPorId(tipo)
   if (!f) return [...itens]
-  return [...itens, { id, tipo, x: limitar(x, 0, folha.largura), y: limitar(y, 0, folha.altura), giro: 0, tamanho: f.tamanho, nome: f.nome }]
+  const item: ItemCanteiro = { id, tipo, x: cx, y: cy, giro: 0, tamanho: f.tamanho, nome: f.semNome ? '' : f.nome }
+  if (tipo === 'setor') Object.assign(item, { alto: Math.round(f.tamanho * PROPORCAO_DO_SETOR), cor: COR_DO_SETOR })
+  return [...itens, item]
 }
 
 /** Leva o centro do item para x, y. No traçado, os pontos andam junto. */
@@ -120,9 +187,16 @@ export function girarPara(itens: readonly ItemCanteiro[], id: string, graus: num
   return trocar(itens, id, (i) => (ehTracado(i) ? i : { ...i, giro: normalizarGiro(graus) }))
 }
 
+/** Nova largura. No setor a altura acompanha (mesma proporção). Texto e traçado não mudam por aqui. */
 export function redimensionar(itens: readonly ItemCanteiro[], id: string, tamanho: number): ItemCanteiro[] {
   if (!Number.isFinite(tamanho)) return [...itens]
-  return trocar(itens, id, (i) => (ehTracado(i) ? i : { ...i, tamanho: limitar(Math.round(tamanho), TAMANHO_MIN, TAMANHO_MAX) }))
+  return trocar(itens, id, (i) => {
+    if (ehTracado(i) || ehTexto(i)) return i
+    const novo = limitar(Math.round(tamanho), TAMANHO_MIN, TAMANHO_MAX)
+    if (i.tipo !== 'setor') return { ...i, tamanho: novo }
+    const alto = alturaDoItem(i) * (novo / i.tamanho)
+    return { ...i, tamanho: novo, alto: limitar(Math.round(alto), TAMANHO_MIN, TAMANHO_MAX) }
+  })
 }
 
 /** Multiplica o tamanho (1.2 = 20% maior). */
@@ -131,17 +205,62 @@ export function escalar(itens: readonly ItemCanteiro[], id: string, fator: numbe
   return i ? redimensionar(itens, id, i.tamanho * fator) : [...itens]
 }
 
-export function renomear(itens: readonly ItemCanteiro[], id: string, nome: string): ItemCanteiro[] {
-  const limpo = nome.replace(/\s+/g, ' ').trim().slice(0, NOME_MAX)
-  return trocar(itens, id, (i) => ({ ...i, nome: limpo }))
+/**
+ * Alça do canto do setor: o canto oposto fica parado e largura e altura seguem o dedo, cada uma por
+ * si (a conta é a das figuras prontas do Concreto, `arrastarTamanho`, a mesma de 28/11).
+ */
+export function puxarCantoDoSetor(itens: readonly ItemCanteiro[], id: string, x: number, y: number): ItemCanteiro[] {
+  return trocar(itens, id, (i) => {
+    if (i.tipo !== 'setor') return i
+    const f = arrastarTamanho({ tipo: 'retangulo', cx: i.x, cy: i.y, largura: i.tamanho, altura: alturaDoItem(i), angulo: (i.giro * Math.PI) / 180 }, [x, y], TAMANHO_MIN)
+    const tamanho = Math.min(TAMANHO_MAX, Math.round(f.largura))
+    const alto = Math.min(TAMANHO_MAX, Math.round(f.altura))
+    return { ...i, x: Math.round(f.cx * 10) / 10, y: Math.round(f.cy * 10) / 10, tamanho, alto }
+  })
 }
 
+export function renomear(itens: readonly ItemCanteiro[], id: string, nome: string): ItemCanteiro[] {
+  const limpo = nome.replace(/\s+/g, ' ').trim().slice(0, NOME_MAX)
+  return trocar(itens, id, (i) => (ehTexto(i) && !limpo ? i : { ...i, nome: limpo }))
+}
+
+/** Apaga o item (o travado não sai). */
 export function apagar(itens: readonly ItemCanteiro[], id: string): ItemCanteiro[] {
-  return itens.filter((i) => i.id !== id)
+  return itens.filter((i) => i.id !== id || i.travado)
+}
+
+/** Trava ou destrava o item. */
+export function travar(itens: readonly ItemCanteiro[], id: string, travado: boolean): ItemCanteiro[] {
+  return itens.map((i) => {
+    if (i.id !== id) return i
+    if (travado) return { ...i, travado: true }
+    const { travado: _t, ...solto } = i
+    return solto
+  })
 }
 
 // ---------------------------------------------------------------------
-// Traçados (caminho com seta e área colorida)
+// Texto livre
+// ---------------------------------------------------------------------
+
+/** Tamanho da letra seguinte: pequeno → médio → grande → pequeno. */
+export function proximaLetra(atual: TamanhoDaLetra | undefined): TamanhoDaLetra {
+  const ordem = Object.keys(LETRAS) as TamanhoDaLetra[]
+  return ordem[(ordem.indexOf(atual ?? 'm') + 1) % ordem.length]
+}
+
+export function mudarLetra(itens: readonly ItemCanteiro[], id: string, letra: TamanhoDaLetra): ItemCanteiro[] {
+  if (!(letra in LETRAS)) return [...itens]
+  return trocar(itens, id, (i) => (ehTexto(i) ? { ...i, letra } : i))
+}
+
+/** Liga ou desliga a caixa branca por trás do texto. */
+export function alternarFundo(itens: readonly ItemCanteiro[], id: string): ItemCanteiro[] {
+  return trocar(itens, id, (i) => (ehTexto(i) ? { ...i, fundo: !i.fundo } : i))
+}
+
+// ---------------------------------------------------------------------
+// Traçados (caminho, seta, linha e área)
 // ---------------------------------------------------------------------
 
 /** Centro da caixa que envolve os pontos. */
@@ -151,12 +270,12 @@ export function centroDosPontos(pontos: readonly Ponto[]): Ponto {
   return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
 }
 
-/** Cria um caminho ou uma área com os pontos tocados. Com menos pontos que o mínimo, não cria. */
+/** Cria um traçado com os pontos tocados. Com menos pontos que o mínimo, não cria. */
 export function tracar(itens: readonly ItemCanteiro[], tipo: TipoTracado, pontos: readonly Ponto[], folha: Folha, id: string, cor: string = CORES[0].id): ItemCanteiro[] {
   if (pontos.length < TRACADOS[tipo].minimo) return [...itens]
   const dentro = pontos.map(([x, y]): Ponto => [Math.round(limitar(x, 0, folha.largura)), Math.round(limitar(y, 0, folha.altura))])
   const [x, y] = centroDosPontos(dentro)
-  return [...itens, { id, tipo, x, y, giro: 0, tamanho: 0, nome: TRACADOS[tipo].nome, pontos: dentro, cor: CORES.some((c) => c.id === cor) ? cor : CORES[0].id }]
+  return [...itens, { id, tipo, x, y, giro: 0, tamanho: 0, nome: TRACADOS[tipo].nome, pontos: dentro, cor: corValida(cor) ? cor : CORES[0].id }]
 }
 
 /** Leva um ponto do traçado para outro lugar (alça do ponto). */
@@ -169,20 +288,22 @@ export function moverPonto(itens: readonly ItemCanteiro[], id: string, indice: n
   })
 }
 
+/** Troca a cor (traçado, setor e texto). */
 export function colorir(itens: readonly ItemCanteiro[], id: string, cor: string): ItemCanteiro[] {
-  if (!CORES.some((c) => c.id === cor)) return [...itens]
-  return trocar(itens, id, (i) => (ehTracado(i) ? { ...i, cor } : i))
+  if (!corValida(cor)) return [...itens]
+  return trocar(itens, id, (i) => (temCor(i) ? { ...i, cor } : i))
 }
 
 // ---------------------------------------------------------------------
 // Duplicar e ordem
 // ---------------------------------------------------------------------
 
-/** Cópia do item, um pouco para baixo e para a direita, por cima dos outros. */
+/** Cópia do item, um pouco para baixo e para a direita, por cima dos outros. A cópia nasce destravada. */
 export function duplicar(itens: readonly ItemCanteiro[], id: string, novoId: string, folha: Folha, passo = 30): ItemCanteiro[] {
   const i = itens.find((x) => x.id === id)
   if (!i) return [...itens]
-  const copia: ItemCanteiro = i.pontos ? { ...i, id: novoId, pontos: i.pontos.map(([x, y]): Ponto => [x, y]) } : { ...i, id: novoId }
+  const { travado: _t, ...solto } = i
+  const copia: ItemCanteiro = i.pontos ? { ...solto, id: novoId, pontos: i.pontos.map(([x, y]): Ponto => [x, y]) } : { ...solto, id: novoId }
   // perto da borda de baixo ou da direita, a cópia vai para o outro lado (nunca some da folha)
   const dx = i.x + passo > folha.largura ? -passo : passo
   const dy = i.y + passo > folha.altura ? -passo : passo
@@ -202,16 +323,18 @@ export function paraTras(itens: readonly ItemCanteiro[], id: string): ItemCantei
 }
 
 // ---------------------------------------------------------------------
-// Desfazer
+// Desfazer e refazer
 // ---------------------------------------------------------------------
 
 export interface Historico {
   passado: readonly (readonly ItemCanteiro[])[]
   atual: readonly ItemCanteiro[]
+  /** o que foi desfeito e pode voltar ("refazer"); some no primeiro passo novo */
+  futuro: readonly (readonly ItemCanteiro[])[]
 }
 
 export function novoHistorico(itens: readonly ItemCanteiro[] = []): Historico {
-  return { passado: [], atual: itens }
+  return { passado: [], atual: itens, futuro: [] }
 }
 
 const iguais = (a: readonly ItemCanteiro[], b: readonly ItemCanteiro[]) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -219,17 +342,27 @@ const iguais = (a: readonly ItemCanteiro[], b: readonly ItemCanteiro[]) => a ===
 /** Registra um passo. Passo que não muda nada não entra (senão o "desfazer" pareceria não funcionar). */
 export function aplicar(h: Historico, itens: readonly ItemCanteiro[]): Historico {
   if (iguais(h.atual, itens)) return h
-  return { passado: [...h.passado, h.atual].slice(-PASSOS_MAX), atual: itens }
+  return { passado: [...h.passado, h.atual].slice(-PASSOS_MAX), atual: itens, futuro: [] }
 }
 
 export function podeDesfazer(h: Historico): boolean {
   return h.passado.length > 0
 }
 
+export function podeRefazer(h: Historico): boolean {
+  return h.futuro.length > 0
+}
+
 /** Volta o último passo. Sem passo para voltar, devolve o mesmo histórico. */
 export function desfazer(h: Historico): Historico {
   if (h.passado.length === 0) return h
-  return { passado: h.passado.slice(0, -1), atual: h.passado[h.passado.length - 1] }
+  return { passado: h.passado.slice(0, -1), atual: h.passado[h.passado.length - 1], futuro: [h.atual, ...h.futuro].slice(0, PASSOS_MAX) }
+}
+
+/** Refaz o último passo desfeito. */
+export function refazer(h: Historico): Historico {
+  if (h.futuro.length === 0) return h
+  return { passado: [...h.passado, h.atual].slice(-PASSOS_MAX), atual: h.futuro[0], futuro: h.futuro.slice(1) }
 }
 
 // ---------------------------------------------------------------------
@@ -237,11 +370,17 @@ export function desfazer(h: Historico): Historico {
 // ---------------------------------------------------------------------
 
 /**
- * Ordem de desenho, em três grupos: por baixo os setores e as áreas, depois os caminhos, por cima as
- * figuras. Dentro de cada grupo vale a ordem da lista ("trazer para a frente" leva ao fim da lista).
+ * Ordem de desenho, em quatro grupos: por baixo os setores e as áreas, depois as linhas (caminho, seta,
+ * linha), depois as figuras e por cima os textos. Dentro de cada grupo vale a ordem da lista ("trazer
+ * para a frente" leva ao fim da lista).
  */
 export function ordemDeDesenho(itens: readonly ItemCanteiro[]): ItemCanteiro[] {
-  return [...itens.filter(ehFundo), ...itens.filter((i) => i.tipo === 'caminho'), ...itens.filter((i) => !ehFundo(i) && i.tipo !== 'caminho')]
+  return [
+    ...itens.filter(ehFundo),
+    ...itens.filter(ehAberto),
+    ...itens.filter((i) => !ehFundo(i) && !ehAberto(i) && !ehTexto(i)),
+    ...itens.filter(ehTexto),
+  ]
 }
 
 /** Ponto da folha → ponto na caixa do item (origem no centro, sem o giro). */
@@ -290,9 +429,9 @@ export const MEIA_LINHA = 3
 /**
  * O item que está no ponto tocado. `folga` aumenta a caixa (dedo com luva: a figura pequena continua
  * fácil de pegar). Quem decide, nesta ordem:
- * 1. o toque caiu dentro da caixa de mais de uma figura: ganha a menor (o extintor em cima do setor,
- *    ou encostado numa figura maior, continua pegável); empate, a de cima;
- * 2. o toque está na linha de um caminho (com a folga);
+ * 1. o toque caiu dentro da caixa de mais de uma figura ou texto: ganha a menor (o extintor em cima
+ *    do setor, ou encostado numa figura maior, continua pegável); empate, a de cima;
+ * 2. o toque está numa linha (caminho, seta, linha), com a folga;
  * 3. o toque só pegou a figura pela folga: ganha a de centro mais perto do dedo;
  * 4. por último, o setor ou a área que estiver embaixo.
  */
@@ -304,7 +443,7 @@ export function itemNoPonto(itens: readonly ItemCanteiro[], x: number, y: number
   let fundo: ItemCanteiro | undefined
   for (let n = ordem.length - 1; n >= 0; n--) {
     const i = ordem[n]
-    if (i.tipo === 'caminho') {
+    if (ehAberto(i)) {
       const d = distanciaAoCaminho(i.pontos ?? [], x, y)
       if (d <= MEIA_LINHA + folga && (!caminho || d < caminho.d)) caminho = { i, d }
       continue
@@ -314,7 +453,7 @@ export function itemNoPonto(itens: readonly ItemCanteiro[], x: number, y: number
       continue
     }
     const [lx, ly] = noItem(i, x, y)
-    const mw = i.tamanho / 2
+    const mw = larguraDoItem(i) / 2
     const mh = alturaDoItem(i) / 2
     const naCaixa = Math.abs(lx) <= mw && Math.abs(ly) <= mh
     if (!naCaixa && (Math.abs(lx) > mw + folga || Math.abs(ly) > mh + folga)) continue
@@ -348,11 +487,12 @@ export function tamanhoParaOPonto(i: ItemCanteiro, x: number, y: number): number
 /** Meia altura da caixa que envolve o item já girado (onde começa o nome, embaixo). */
 export function meiaAlturaGirada(i: ItemCanteiro): number {
   const a = (i.giro * Math.PI) / 180
-  return Math.abs((i.tamanho / 2) * Math.sin(a)) + Math.abs((alturaDoItem(i) / 2) * Math.cos(a))
+  return Math.abs((larguraDoItem(i) / 2) * Math.sin(a)) + Math.abs((alturaDoItem(i) / 2) * Math.cos(a))
 }
 
-/** Tamanho da letra do nome do item. */
+/** Tamanho da letra do nome do item (no texto, a letra dele). */
 export function letraDoItem(i: ItemCanteiro): number {
+  if (ehTexto(i)) return letraDoTexto(i)
   if (ehTracado(i)) return 15
   return limitar(i.tamanho * 0.13, 9, 26)
 }
@@ -394,27 +534,69 @@ export function arrastarVista(v: Vista, dx: number, dy: number): Vista {
 // Leitura segura do que estava guardado
 // ---------------------------------------------------------------------
 
+/**
+ * Formato dos itens guardados. 1 = 26 e 27/11 (setor sem cor e sem altura). 2 = 29/11 (setor com cor
+ * e altura, texto livre, seta, linha, travar).
+ */
+export const VERSAO_DOS_ITENS = 2
+
+/**
+ * Leva itens da versão 1 para a 2: o setor ganha a cor que tinha na tela (azul) e a altura que tinha
+ * (60% da largura). Nada se perde: o resto passa como está. Rodar duas vezes dá o mesmo resultado.
+ */
+export function migrarItens(bruto: unknown): unknown {
+  if (!Array.isArray(bruto)) return bruto
+  return bruto.map((b) => {
+    if (!b || typeof b !== 'object' || (b as ItemCanteiro).tipo !== 'setor') return b
+    const s = b as ItemCanteiro
+    return {
+      ...s,
+      cor: corValida(s.cor) ? s.cor : COR_DO_SETOR,
+      alto: typeof s.alto === 'number' && Number.isFinite(s.alto) ? s.alto : Math.round((Number(s.tamanho) || 0) * PROPORCAO_DO_SETOR),
+    }
+  })
+}
+
 /** Tira o que não é item válido (figura que saiu do app, número estragado). Nunca lança erro. */
 export function limparItens(bruto: unknown): ItemCanteiro[] {
   if (!Array.isArray(bruto)) return []
   const numero = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
   const vistos = new Set<string>()
   const saida: ItemCanteiro[] = []
-  for (const b of bruto as Array<Partial<ItemCanteiro> | null>) {
+  for (const b of migrarItens(bruto) as Array<Partial<ItemCanteiro> | null>) {
     if (!b || typeof b.id !== 'string' || typeof b.tipo !== 'string' || vistos.has(b.id)) continue
     const nome = typeof b.nome === 'string' ? b.nome.slice(0, NOME_MAX) : ''
+    const trava = b.travado === true ? { travado: true } : {}
     if (b.tipo in TRACADOS) {
       const tipo = b.tipo as TipoTracado
       const pontos = Array.isArray(b.pontos) ? b.pontos.filter((p): p is Ponto => Array.isArray(p) && p.length === 2 && numero(p[0]) && numero(p[1])).map(([x, y]): Ponto => [x, y]) : []
       if (pontos.length < TRACADOS[tipo].minimo) continue
       const [x, y] = centroDosPontos(pontos)
       vistos.add(b.id)
-      saida.push({ id: b.id, tipo, x, y, giro: 0, tamanho: 0, nome, pontos, cor: CORES.some((c) => c.id === b.cor) ? (b.cor as string) : CORES[0].id })
+      saida.push({ id: b.id, tipo, x, y, giro: 0, tamanho: 0, nome, pontos, cor: corValida(b.cor) ? b.cor : CORES[0].id, ...trava })
+      continue
+    }
+    if (b.tipo === TEXTO) {
+      if (![b.x, b.y, b.giro].every(numero) || !nome.trim()) continue
+      vistos.add(b.id)
+      saida.push({
+        id: b.id,
+        tipo: TEXTO,
+        x: b.x as number,
+        y: b.y as number,
+        giro: normalizarGiro(b.giro as number),
+        tamanho: 0,
+        nome,
+        letra: b.letra && b.letra in LETRAS ? b.letra : 'm',
+        cor: corValida(b.cor) ? b.cor : COR_DO_TEXTO,
+        fundo: b.fundo === true,
+        ...trava,
+      })
       continue
     }
     if (!figuraPorId(b.tipo) || ![b.x, b.y, b.giro, b.tamanho].every(numero)) continue
     vistos.add(b.id)
-    saida.push({
+    const item: ItemCanteiro = {
       id: b.id,
       tipo: b.tipo,
       x: b.x as number,
@@ -422,7 +604,10 @@ export function limparItens(bruto: unknown): ItemCanteiro[] {
       giro: normalizarGiro(b.giro as number),
       tamanho: limitar(b.tamanho as number, TAMANHO_MIN, TAMANHO_MAX),
       nome,
-    })
+      ...trava,
+    }
+    if (b.tipo === 'setor') Object.assign(item, { cor: b.cor, alto: limitar(numero(b.alto) ? b.alto : item.tamanho * PROPORCAO_DO_SETOR, TAMANHO_MIN, TAMANHO_MAX) })
+    saida.push(item)
   }
   return saida
 }
@@ -432,32 +617,35 @@ export function limparItens(bruto: unknown): ItemCanteiro[] {
 // ---------------------------------------------------------------------
 
 export interface LinhaDaLegenda {
-  /** id da figura, 'caminho' ou 'area' */
+  /** id da figura ou do traçado ('caminho', 'seta', 'linha', 'area') */
   tipo: string
-  /** só nos traçados */
+  /** traçados e setor */
   cor?: string
   nome: string
   quantidade: number
 }
 
 /**
- * Legenda do que está no mapa: uma linha por figura usada (com quantas há) e uma por caminho ou área
- * de cada cor e nome. Na ordem da paleta; os traçados no fim.
+ * Legenda do que está no mapa: uma linha por figura usada (com quantas há) e uma por traçado ou setor
+ * de cada cor e nome. Na ordem da paleta; as linhas depois, as áreas e setores no fim. Texto livre não
+ * entra (ele mesmo já se explica na folha).
  */
 export function legendaDe(itens: readonly ItemCanteiro[]): LinhaDaLegenda[] {
   const linhas = new Map<string, LinhaDaLegenda>()
   for (const i of itens) {
     const f = figuraPorId(i.tipo)
-    if (!f && !ehTracado(i)) continue
-    const nome = f ? f.nome : i.nome || TRACADOS[i.tipo as TipoTracado].nome
-    const chave = f ? i.tipo : `${i.tipo}|${i.cor}|${nome}`
+    if ((!f && !ehTracado(i)) || ehTexto(i)) continue
+    const porCor = !f || i.tipo === 'setor'
+    const nome = porCor ? i.nome || (f ? f.nome : TRACADOS[i.tipo as TipoTracado].nome) : f!.nome
+    const chave = porCor ? `${i.tipo}|${i.cor}|${nome}` : i.tipo
     const l = linhas.get(chave)
     if (l) l.quantidade++
-    else linhas.set(chave, f ? { tipo: i.tipo, nome, quantidade: 1 } : { tipo: i.tipo, cor: i.cor, nome, quantidade: 1 })
+    else linhas.set(chave, porCor ? { tipo: i.tipo, cor: i.cor, nome, quantidade: 1 } : { tipo: i.tipo, nome, quantidade: 1 })
   }
   const posicao = (l: LinhaDaLegenda) => {
-    const n = FIGURAS.findIndex((f) => f.id === l.tipo)
-    return n >= 0 ? n : l.tipo === 'caminho' ? 1000 : 2000
+    if (l.tipo === 'setor' || l.tipo === 'area') return 2000
+    if (ehAberto(l)) return 1000
+    return FIGURAS.findIndex((f) => f.id === l.tipo)
   }
   return [...linhas.values()].sort((a, b) => posicao(a) - posicao(b))
 }

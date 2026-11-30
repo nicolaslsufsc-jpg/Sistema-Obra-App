@@ -1,6 +1,6 @@
 // Mapa do canteiro: posicionar, mover, girar, tamanho, renomear, apagar, desfazer, toque e vista.
 import { describe, expect, it } from 'vitest'
-import { FIGURAS, figuraPorId } from './figuras'
+import { CATEGORIAS, FIGURAS, figuraPorId } from './figuras'
 import {
   ALTURA_EM_BRANCO,
   LARGURA,
@@ -255,8 +255,19 @@ describe('figuras', () => {
       'caminhao_betoneira', 'bomba_concreto', 'cacamba_entulho', 'grua', 'guincho', 'betoneira', 'andaime', 'baia_areia',
       'baia_brita', 'deposito_cimento', 'almoxarifado', 'container_escritorio', 'vestiario', 'refeitorio', 'portao', 'tapume',
       'extintor', 'ponto_agua', 'quadro_energia', 'central_aco', 'central_formas', 'area_descarga', 'setor',
+      // 29/11: pedido do Nicolas "poucos ícones", em categorias
+      'guincho_coluna', 'caminhao_munck', 'retroescavadeira', 'balancim', 'silo_argamassa', 'pallet_blocos', 'tubos',
+      'madeira', 'banheiro', 'guarita', 'container_deposito', 'ponto_encontro', 'epi', 'area_isolada', 'linha_vida',
+      'bandeja', 'primeiros_socorros', 'placa_atencao', 'acesso_caminhao', 'rota_pedestre', 'estacionamento',
+      'lava_rodas', 'norte', 'reservatorio', 'iluminacao', 'gerador', 'bebedouro',
     ]
     expect(FIGURAS.map((f) => f.id).sort()).toEqual([...pedidas].sort())
+    // toda figura numa categoria que existe, e toda categoria com alguma coisa
+    const categorias = new Set(CATEGORIAS.map((c) => c.id))
+    for (const f of FIGURAS) expect(categorias.has(f.categoria), f.id).toBe(true)
+    for (const c of CATEGORIAS.filter((c) => c.id !== 'desenhar')) expect(FIGURAS.filter((f) => f.categoria === c.id).length, c.id).toBeGreaterThanOrEqual(5)
+    // nomes sem repetir (a legenda e a busca usam o nome)
+    expect(new Set(FIGURAS.map((f) => f.nome)).size).toBe(FIGURAS.length)
     for (const f of FIGURAS) {
       expect(f.nome.length, f.id).toBeGreaterThan(2)
       expect(f.svg, f.id).toMatch(/^<(path|rect|ellipse|circle)/)

@@ -6,7 +6,7 @@
 // Contas puras aqui; a gravação usa o sincronizador como as outras tabelas do módulo. A tela é
 // telas/TelaCadastros.tsx. Ligado só com a chave de teste (chave_abas.ts / tabelas.ts).
 import type { Linha } from '../nucleo/banco_local'
-import { sincronizador } from '../nucleo/servicos'
+import { banco, cliente, sincronizador } from '../nucleo/servicos'
 import type { Empresa } from './dados'
 import { normalizar } from './regras'
 
@@ -107,6 +107,47 @@ export function pessoaPeloNome(pessoas: readonly Pessoa[] | undefined, empresaId
   const n = normalizar(nome.trim())
   if (!n || !pessoas) return undefined
   return pessoas.find((p) => p.empresaId === empresaId && !p.saiuEm && normalizar(p.nome) === n)
+}
+
+// ---------------------------------------------------------------------
+// Nome de quem fez (29/11/2026): perfis.nome, guardado no aparelho como a FVS faz (fvs/dados.ts, atualizarNomes).
+// Só leitura da tabela perfis com a sessão da pessoa; nada muda no núcleo.
+// ---------------------------------------------------------------------
+
+export const CHAVE_NOMES_PROJETOS = 'projetos_nomes'
+
+/** Os nomes guardados no aparelho (usuário → nome). */
+export async function nomesGuardados(): Promise<Map<string, string>> {
+  try {
+    return new Map(Object.entries((await banco.lerMeta<Record<string, string>>(CHAVE_NOMES_PROJETOS)) ?? {}))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Busca os nomes de quem divide obra com a pessoa e guarda no aparelho. true = mudou. Sem internet, fica como está. */
+export async function atualizarNomesProjetos(): Promise<boolean> {
+  try {
+    const { data, error } = await cliente.from('perfis').select('id, nome')
+    if (error || !data) return false
+    const novos: Record<string, string> = {}
+    for (const l of data as Array<{ id: string; nome: string | null }>) if (l.nome?.trim()) novos[l.id] = l.nome.trim()
+    const antes = (await banco.lerMeta<Record<string, string>>(CHAVE_NOMES_PROJETOS)) ?? {}
+    if (JSON.stringify(antes) === JSON.stringify(novos)) return false
+    await banco.gravarMeta(CHAVE_NOMES_PROJETOS, novos)
+    return true
+  } catch (e) {
+    console.warn('Projetos: nomes de quem corrigiu não atualizados', e)
+    return false
+  }
+}
+
+/** Quem fez a linha: o nome do perfil; sem ele, "você" ou "outra pessoa". */
+export function nomeDeQuem(usuarioIdDaLinha: unknown, nomes: ReadonlyMap<string, string> | undefined, eu: string): string {
+  const id = String(usuarioIdDaLinha ?? '')
+  const nome = nomes?.get(id)
+  if (nome) return id === eu ? `${nome} (você)` : nome
+  return id === eu ? 'você' : 'outra pessoa'
 }
 
 // ---------------------------------------------------------------------

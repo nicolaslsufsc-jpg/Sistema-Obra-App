@@ -279,6 +279,18 @@ async function contrasteNosDoisTemas(p: Page): Promise<string[]> {
   return [...escuro.map((t) => `escuro: ${t}`), ...claro.map((t) => `claro: ${t}`)]
 }
 
+/**
+ * O avanço do topo ("1/5 OK", "0/24 liberados · 1 p/ concretar"), sem a linha do envio. A bancada é uma pessoa com
+ * conta e o servidor fora do alcance (VITE_SUPABASE_URL aponta para uma porta fechada): como no aparelho com conta
+ * e sem rede, o "N a enviar" aparece logo depois do toque (S9, 29/11/2026) e fica até o envio. Sem conta ele não
+ * aparece (local.e2e).
+ */
+const avanco = (p: Page) =>
+  p.getByTestId('fvs-progresso').evaluate((e: HTMLElement) => {
+    const pend = e.querySelector<HTMLElement>('.fv-pend')
+    const t = e.innerText
+    return (pend ? t.slice(0, t.lastIndexOf(pend.innerText)) : t).trim()
+  })
 const item = (p: Page, n: number, r: 'C' | 'NC' | 'NA') => p.locator(`.fv-item[data-item="${n}"] button[data-r="${r}"]`)
 const nomeNoPainel = (p: Page, nome: string) => p.waitForFunction((n: string) => document.querySelector('.fv-nm')?.textContent === n, nome)
 
@@ -746,7 +758,7 @@ suite('FVS na bancada (Chrome)', () => {
       // na planta, a aba Pilares continua com os 24 (o P7a aparece só para o detalhe)
       await abrirForma(p)
       await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('/24 liberados')
+      expect(await avanco(p)).toContain('/24 liberados')
       await contexto.close()
     })
   }
@@ -1577,7 +1589,7 @@ suite('FVS na bancada (Chrome)', () => {
       // num apartamento com nomes (sem tipo: nenhuma ficha vale nele)
       await p.goto(`${url}?abrir=ambientes&comodos=1&servico=TESTE-PVS-REB&aba=ambientes`)
       await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/15 liberados')
+      expect(await avanco(p)).toContain('0/15 liberados')
       await buscar(p, '104-03')
       await nomeNoPainel(p, '104-03')
       expect(await p.getByTestId('fvs-fora-da-ficha').innerText()).toContain('ficou sem nome na planta')
@@ -1601,7 +1613,7 @@ suite('FVS na bancada (Chrome)', () => {
       expect(await p.getByTestId('fvs-sit-fora-da-ficha').count()).toBe(0)
       expect(await p.locator('.fv-item').count()).toBeGreaterThan(0)
       // o 104-03 (sem tipo) fica fora também na alvenaria: 19, não 20
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/19 liberados')
+      expect(await avanco(p)).toContain('0/19 liberados')
       // 25/11: cômodo com vãos fora da ficha (?comodos=2, o 101-01 tem janela e porta): os vãos somem junto com os itens
       // (antes, a faixa "Esquadrias: 0 de N OK" ficava marcável num cômodo que não leva a ficha)
       // contexto novo: a planta de teste fica guardada no aparelho e não é baixada de novo com outro ?comodos
@@ -1684,7 +1696,7 @@ suite('FVS na bancada (Chrome)', () => {
         await p.locator(`.fv-item[data-item="${n}"] button[data-r="C"]`).click()
         await p.locator(`.fv-item[data-item="${n}"] button[data-r="C"].on`).waitFor()
       }
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('1/20 liberados')
+      expect(await avanco(p)).toContain('1/20 liberados')
 
       // menu do pavimento: Acabamentos diz as categorias, não as fichas uma a uma
       await p.goto(`${url}?abrir=0&acabamentos=1`)
@@ -1809,7 +1821,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.waitForTimeout(400)
       expect(await p.locator('.fv-seg').count()).toBe(0) // não há pilar nem viga para escolher
       expect(await p.getByTestId('fvs-servico').locator('option').allTextContents()).toEqual(['Alvenaria (ficha de teste)', 'Reboco (ficha de teste)'])
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/20 liberados')
+      expect(await avanco(p)).toContain('0/20 liberados')
       expect(await semRolagemHorizontal(p)).toBeLessThanOrEqual(0)
       expect(await topoCabe(p)).toBe(true)
 
@@ -1842,7 +1854,7 @@ suite('FVS na bancada (Chrome)', () => {
       expect(new Set(marcados.map((e) => e.ficha)).size).toBe(1)
       expect(marcados.every((e) => e.planta)).toBe(true) // guarda a planta (revisão da prancha) usada
       expect(await p.getByTestId('fvs-irmaos').locator('.fv-chip.on.s-reprovado').count()).toBe(1)
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('1 com NC')
+      expect(await avanco(p)).toContain('1 com NC')
       await capturar('3_painel')
 
       // a mesma sala está pendente no reboco: cada ficha tem a sua situação
@@ -1850,7 +1862,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.locator('.fv-ficha', { hasText: 'TESTE-PVS-REB' }).waitFor()
       expect(await p.locator('.fv-item button.on').count()).toBe(0)
       expect(await p.getByTestId('fvs-irmaos').locator('.fv-chip.s-reprovado').count()).toBe(0)
-      expect(await p.getByTestId('fvs-progresso').innerText()).not.toContain('com NC')
+      expect(await avanco(p)).not.toContain('com NC')
       await p.getByTestId('fvs-servico').selectOption({ index: 0 })
       await p.locator('.fv-ficha', { hasText: 'TESTE-PVS-ALV' }).waitFor()
 
@@ -1937,7 +1949,7 @@ suite('FVS na bancada (Chrome)', () => {
       expect(await p.locator('.fv-rot').count()).toBe(0) // o nome da peça já está na prancha
       // P1 veio aprovado do histórico e P2 tem uma ficha com NC. Sem concretagem cadastrada no Concreto, o P1
       // fica azul (liberado para concretar), não verde (achado #2, 24/11)
-      const progresso = await p.getByTestId('fvs-progresso').innerText()
+      const progresso = await avanco(p)
       expect(progresso).toContain('0/24 liberados')
       expect(progresso).toContain('1 p/ concretar')
       expect(await p.getByTestId('fvs-progresso').getAttribute('title')).toBe('0 de 24 pilares liberados')
@@ -2973,7 +2985,7 @@ suite('FVS na bancada (Chrome)', () => {
       // aba Furos: sem conferir → OK → errado (o painel abre) → sem conferir
       await aba('Furos')
       // furo não é peça: a conta da aba é de furos OK, não de "liberados" (bug do celular, 18/11)
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/3 OK')
+      expect(await avanco(p)).toBe('0/3 OK')
       expect(await p.getByTestId('fvs-progresso').getAttribute('title')).toBe('0 de 3 furos OK')
       // longe (zoom abaixo de 1,5), os furos de viga somem; sem área de laje desenhada, ficam num número
       // por quadrado de 6 m de obra (20/11; 340 pontos na 1:50, a linha x = 340 separa V1-F3 dos outros
@@ -3110,7 +3122,7 @@ suite('FVS na bancada (Chrome)', () => {
         await enquadrar(p, [-y, x], 2)
         await tocarNaPlanta(p, x, y)
       }
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
 
       // celular: Pincel e Por item com 14 px; as quatro abas não cabem, e a borda do lado em que a fila
       // continua esmaece (revisão da 06, 20/11: "Pilares" aparecia como "ares", sem sinal de mais abas)
@@ -3142,6 +3154,8 @@ suite('FVS na bancada (Chrome)', () => {
       await escolherFL4()
       await aviso('FL4: OK')
       await expect.poll(progresso).toBe('1/5 OK')
+      // com conta, o envio aparece na hora (S9), ao lado do avanço
+      await expect.poll(async () => (await p.locator('[data-testid="fvs-progresso"] .fv-pend').innerText()).trim()).toBe('1 a enviar')
       // o aviso quebra linha em vez de cortar o fim, e cabe na tela
       const avisoCabe = await p.locator('.fv-toast').evaluate((t: HTMLElement) => {
         const s = t.querySelector('span')!
@@ -3285,7 +3299,7 @@ suite('FVS na bancada (Chrome)', () => {
         const y = 200 + 150 * i
         if (item === null) {
           // planta de consulta (PPCI): o topo diz, o toque só mostra o ponto e nada grava
-          await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe('Só consulta')
+          await expect.poll(() => avanco(p)).toBe('Só consulta')
           await enquadrar(p, [-y, 300], 2)
           await tocarNaPlanta(p, 300, y)
           await p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), `${nomeDoPonto} · só consulta`)
@@ -3303,19 +3317,19 @@ suite('FVS na bancada (Chrome)', () => {
           await noInicio(p)
           continue
         }
-        await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe(`0/${total} OK`)
+        await expect.poll(() => avanco(p)).toBe(`0/${total} OK`)
         await enquadrar(p, [-y, 300], 2)
         await tocarNaPlanta(p, 300, y)
         await p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), `${nomeDoPonto}: OK`)
         await expect.poll(() => registros(p).then((rs) => rs.filter((r) => r.barra === `pt-${d}-1`).map((r) => [r.item, r.r]))).toEqual([[item, 'C']])
-        await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe(`1/${total} OK`)
+        await expect.poll(() => avanco(p)).toBe(`1/${total} OK`)
         if (d === 'hidro') {
           // "Desmarcar" (bug do testador, 21/11): o 2º toque abre a caixa; Desmarcar grava registro vazio, sem NC
           await tocarNaPlanta(p, 300, y)
           await p.getByTestId('fvs-nc-ponto-desmarcar').click()
           await p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), `${nomeDoPonto}: sem conferir`)
           await expect.poll(() => registros(p).then((rs) => rs.filter((r) => r.barra === `pt-${d}-1`).map((r) => [r.item, r.r]))).toEqual([[item, 'C'], [item, null]])
-          await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe(`0/${total} OK`)
+          await expect.poll(() => avanco(p)).toBe(`0/${total} OK`)
           expect(await p.getByTestId('fvs-nc-ponto').count()).toBe(0)
         }
         // a linha (eletroduto, tubulação de incêndio) também se toca, no meio dela
@@ -3341,7 +3355,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.goto(`${url}?abrir=0&instalacoes=1&redes=1&furoslaje=1&laje=1`)
       await noInicio(p)
       const aviso = (texto: string) => p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), texto)
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
       const doPonto = (id: string) => registros(p).then((rs) => rs.filter((r) => r.barra === id).map((r) => [r.ficha, r.item, r.r]))
       const F = (n: number) => `f0000000-0000-0000-0000-${String(n).padStart(12, '0')}`
       await naDisciplina(p, 'instalacoes')
@@ -3383,7 +3397,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.goto(`${url}?abrir=0&instalacoes=1&redes=1`)
       await noInicio(p)
       const aviso = (texto: string) => p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), texto)
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
       const doPonto = (id: string) => registros(p).then((rs) => rs.filter((r) => r.barra === id).map((r) => [r.ficha, r.item, r.r]))
       const secao = (s: string) => p.getByTestId('fvs-secao-outra').filter({ has: p.locator('h3', { hasText: new RegExp(`^${s}$`) }) })
       const F = (n: number) => `f0000000-0000-0000-0000-${String(n).padStart(12, '0')}`
@@ -3473,7 +3487,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.goto(`${url}?abrir=0&instalacoes=1`)
       await noInicio(p)
       const aviso = (texto: string) => p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), texto)
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
       const doPonto = (id: string) => registros(p).then((rs) => rs.filter((r) => r.barra === id).map((r) => r.r))
       const secaoSpda = () => p.getByTestId('fvs-secao-outra').filter({ has: p.locator('h3', { hasText: /^SPDA$/ }) })
       const y = 800
@@ -3587,7 +3601,7 @@ suite('FVS na bancada (Chrome)', () => {
       await naDisciplina(p, 'instalacoes')
       await p.getByTestId('fvs-secao-outra').filter({ has: p.locator('h3', { hasText: /^Elétrico$/ }) }).getByRole('button').first().click()
       await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
-      await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe('0/105 OK')
+      await expect.poll(() => avanco(p)).toBe('0/105 OK')
       // longe: só números (a soma dá os 105), nenhuma bolinha
       await numeros.first().waitFor()
       const soma = async () => (await numeros.allTextContents()).reduce((t: number, x: string) => t + Number(x.match(/(\d+) pontos?/)?.[1] ?? 0), 0)
@@ -3646,10 +3660,10 @@ suite('FVS na bancada (Chrome)', () => {
       expect(avisos.at(-1)).toBe(`${quantos} pontos OK nesta área`)
       // todos no aparelho, um registro C por ponto, e na fila para subir
       await expect.poll(async () => (await registros(p)).filter((r) => r.barra?.startsWith('pt-eletrico-') && r.r === 'C').length).toBe(quantos + 2)
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('105/105 OK')
+      expect(await avanco(p)).toBe('105/105 OK')
       // o Desfazer do aviso tira o lote inteiro
       await p.locator('.fv-toast').getByRole('button', { name: 'Desfazer' }).click()
-      await expect.poll(() => p.getByTestId('fvs-progresso').innerText()).toBe('2/105 OK')
+      await expect.poll(() => avanco(p)).toBe('2/105 OK')
       expect(erros).toEqual([])
       await contexto.close()
     }, 120_000)
@@ -3744,7 +3758,7 @@ suite('FVS na bancada (Chrome)', () => {
       const numero = p.getByTestId('fvs-numero-furos')
       await numero.first().waitFor()
       expect((await numero.allTextContents()).sort()).toEqual(['1 furo', '2 furos'])
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/3 OK')
+      expect(await avanco(p)).toBe('0/3 OK')
       if (PRINTS) await p.screenshot({ path: `${PRINTS}/furacao_${nome}_esgoto_longe.png` })
       // o FL2 (água) não aparece aqui: o toque nele não grava nada
       await furo(600, 640)
@@ -3828,7 +3842,7 @@ suite('FVS na bancada (Chrome)', () => {
       const FICHA_V = 'f0000000-0000-0000-0000-000000000002'
       const FICHA_L = 'f0000000-0000-0000-0000-000000000009'
       const aviso = (texto: string) => p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), texto)
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
       // o último registro de um local (pelo nome): a ficha, o item e o resultado
       const ultimo = (nomeDoLocal: string) =>
         p.evaluate(`(async () => {
@@ -3925,7 +3939,7 @@ suite('FVS na bancada (Chrome)', () => {
       await p.goto(`${url}?abrir=0&furos=1&furoslaje=1&furacaototal=1`)
       await noInicio(p)
       const aviso = (texto: string) => p.waitForFunction((t: string) => document.querySelector('.fv-toast')?.textContent?.includes(t), texto)
-      const progresso = () => p.getByTestId('fvs-progresso').innerText()
+      const progresso = () => avanco(p)
       const ultimoR = (nomeDoLocal: string) =>
         p.evaluate(`(async () => {
           const { sincronizador } = await import('/src/nucleo/servicos.ts')
@@ -4153,7 +4167,7 @@ suite('FVS na bancada (Chrome)', () => {
       // com esquadrias, a planta de ambientes ganha abas, e o serviço continua no topo
       expect(await p.locator('.fv-seg button').allTextContents()).toEqual(['Ambientes', 'Esquadrias'])
       expect(await p.getByTestId('fvs-servico').locator('option').allTextContents()).toEqual(['Alvenaria (ficha de teste)', 'Reboco (ficha de teste)'])
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/20 liberados')
+      expect(await avanco(p)).toContain('0/20 liberados')
       expect(await topoCabe(p)).toBe(true)
       const painel = p.getByTestId('fvs-painel')
       const fechar = async () => {
@@ -4173,7 +4187,7 @@ suite('FVS na bancada (Chrome)', () => {
       // ------------------------------------------------------------ aba Esquadrias
       await aba('Esquadrias')
       // esquadria não é peça: a conta é de esquadrias OK
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/7 OK')
+      expect(await avanco(p)).toBe('0/7 OK')
       // a alvenaria tem dois itens de vão: o toque marca o escolhido aqui
       expect(await p.getByTestId('fvs-item-esquadria').locator('option').allTextContents()).toEqual(['3. Primeira fiada conferida', '7. Vergas e contravergas'])
       expect(await topoCabe(p)).toBe(true)
@@ -4225,7 +4239,7 @@ suite('FVS na bancada (Chrome)', () => {
       await aba('Esquadrias')
       await p.getByTestId('fvs-item-esquadria').selectOption('7')
       // a conta e a cor são do item escolhido: nas vergas, nada conferido ainda
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/7 OK')
+      expect(await avanco(p)).toBe('0/7 OK')
       await enquadrar(p, [-200, 260], 1)
       await tocarNaPlanta(p, 305, 170)
       await aviso('101-01-PM80: OK')
@@ -4240,7 +4254,7 @@ suite('FVS na bancada (Chrome)', () => {
       // ------------------------------------------------------------ outro serviço: reboco
       await p.getByTestId('fvs-servico').selectOption({ index: 1 })
       expect(await p.getByTestId('fvs-item-esquadria').locator('option').allTextContents()).toEqual(['5. Requadros dos vãos'])
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/7 OK')
+      expect(await avanco(p)).toBe('0/7 OK')
       await enquadrar(p, [-200, 260], 1)
       await tocarNaPlanta(p, 305, 170)
       await aviso('101-01-PM80: OK')
@@ -4270,9 +4284,9 @@ suite('FVS na bancada (Chrome)', () => {
       await p.getByTestId('fvs-item-esquadria').waitFor()
       expect(await p.getByTestId('fvs-item-esquadria').locator('option').allTextContents()).toEqual(['5. Requadros dos vãos', '6. Contramarco das janelas'])
       // requadros: todas as 7 esquadrias; contramarco das janelas: só as janelas
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/7 OK')
+      expect(await avanco(p)).toBe('0/7 OK')
       await p.getByTestId('fvs-item-esquadria').selectOption('6')
-      const conta = await p.getByTestId('fvs-progresso').innerText()
+      const conta = await avanco(p)
       const total = Number(/0\/(\d+) OK/.exec(conta)?.[1])
       expect(total).toBeGreaterThan(0)
       expect(total).toBeLessThan(7)
@@ -4286,7 +4300,7 @@ suite('FVS na bancada (Chrome)', () => {
       // a janela marca
       await tocarNaPlanta(p, 180, 112)
       await aviso('101-01-JA120B: OK')
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe(`1/${total} OK`)
+      expect(await avanco(p)).toBe(`1/${total} OK`)
       expect(erros).toEqual([])
       await contexto.close()
     }, 120_000)
@@ -4313,15 +4327,15 @@ suite('FVS na bancada (Chrome)', () => {
       await p.goto(`${url}?abrir=ambientes&comodos=1&esquadrias=1&servico=TESTE-PVS-REB&aba=esquadrias`)
       await p.getByTestId('fvs-item-esquadria').waitFor()
       await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/5 OK')
+      expect(await avanco(p)).toBe('0/5 OK')
       await enquadrar(p, [-296, 220], 1)
       await tocarNaPlanta(p, 220, 312)
       await aviso('não vale em Banho 01 (101-03-PM70, 101-03)')
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/5 OK')
+      expect(await avanco(p)).toBe('0/5 OK')
       // a porta do outro lado (no 101-01, onde vale) marca
       await tocarNaPlanta(p, 220, 280)
       await aviso('101-01-PM70: OK')
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('1/5 OK')
+      expect(await avanco(p)).toBe('1/5 OK')
       expect(await semRolagemHorizontal(p)).toBeLessThanOrEqual(0)
       if (PRINTS) await p.screenshot({ path: `${PRINTS}/esquadrias_${nome}_fora_da_ficha.png` })
       expect(erros).toEqual([])
@@ -4392,7 +4406,7 @@ suite('FVS na bancada (Chrome)', () => {
       await secao.getByRole('button', { name: /Abrir/ }).click()
       await p.locator('.fv-mapa .leaflet-tile').first().waitFor()
       expect(await p.locator('.fv-seg').count()).toBe(0) // só paredes: sem abas, sem área de laje
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/9 liberados')
+      expect(await avanco(p)).toContain('0/9 liberados')
       expect(await topoCabe(p)).toBe(true)
       // a parede entre as duas suítes do 101 (x = 320, y de 100 a 290): o toque na linha fina abre a parede
       await enquadrar(p, [-200, 320], 0)
@@ -4407,7 +4421,7 @@ suite('FVS na bancada (Chrome)', () => {
       expect(await p.getByTestId('fvs-ficha-do-painel').textContent()).toContain('TESTE-PVS-ALV')
       for (let n = 1; n <= 6; n++) await item(p, n, 'C').click()
       await expect.poll(async () => (await registros(p)).length).toBe(6)
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('1/9 liberados')
+      expect(await avanco(p)).toContain('1/9 liberados')
       expect(await semRolagemHorizontal(p)).toBeLessThanOrEqual(0)
       if (PRINTS) await p.screenshot({ path: `${PRINTS}/vedacao_${nome}_painel.png` })
 
@@ -4527,7 +4541,7 @@ suite('FVS na bancada (Chrome)', () => {
       await expect.poll(abaVisivel).toBe(true)
       expect(await p.getByTestId('fvs-camada').inputValue()).toBe('transversal_superior')
       await p.getByTestId('fvs-camada').selectOption('longitudinal_inferior')
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/4 OK')
+      expect(await avanco(p)).toBe('0/4 OK')
 
       // a barra passa por cima da viga: na aba Barras o toque é da barra, não da viga (N4 sobre a V entre P9 e P15)
       await enquadrar(p, [-700, 750], 1)
@@ -4543,7 +4557,7 @@ suite('FVS na bancada (Chrome)', () => {
       expect(await ultimo(N1)).toMatchObject({ el: N1, ficha: 'f0000000-0000-0000-0000-000000000009', item: 3, r: 'C' })
       // vai ao servidor em barra_id (a barra não está em elementos), sempre com a planta
       expect(await ultimo(N1)).toMatchObject({ barra: N1, planta: expect.any(String) })
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('1/4 OK')
+      expect(await avanco(p)).toBe('1/4 OK')
       await p.getByTestId('fvs-desfazer').click()
       await aviso('Desfeito: N1')
       expect((await ultimo(N1))?.r).toBe(null)
@@ -4629,13 +4643,13 @@ suite('FVS na bancada (Chrome)', () => {
       }
       await p.locator('.fv-seg button', { hasText: 'Barras' }).click()
       await p.getByTestId('fvs-camada').selectOption('longitudinal_inferior')
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('0/5 OK')
+      expect(await avanco(p)).toBe('0/5 OK')
       // de longe (zoom 0, as duas a ~2,5 px uma da outra): o toque pega as duas, sem pedir zoom
       await enquadrar(p, [-600, 600], 0)
       await tocarNaPlanta(p, 610, 521)
       await aviso('Barras juntas N1 + N6 (long. inf.): OK')
       await expect.poll(das).toEqual(['C', 'C'])
-      expect(await p.getByTestId('fvs-progresso').innerText()).toBe('2/5 OK')
+      expect(await avanco(p)).toBe('2/5 OK')
       // um Desfazer para as duas
       await p.getByTestId('fvs-desfazer').click()
       await aviso('Desfeito: 2 barras')
@@ -5775,7 +5789,7 @@ suite('FVS na bancada (Chrome)', () => {
       // a aba Lajes aparece na planta de forma, e sem área nenhuma explica o que fazer
       await p.locator('.fv-seg button', { hasText: 'Lajes' }).click()
       await p.getByTestId('fvs-dica-area').waitFor()
-      expect(await p.getByTestId('fvs-progresso').innerText()).toContain('0/0 liberadas')
+      expect(await avanco(p)).toContain('0/0 liberadas')
       expect(await topoCabe(p)).toBe(true)
       await verFolhaInteira(p)
       await capturar('1_aba')

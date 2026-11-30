@@ -3,7 +3,7 @@
 // (o canteiro geral ou um pavimento), e cada folha pode ter mais de um mapa ("Fase estrutura",
 // "Fase acabamento"). Para sincronizar depois: docs/modulos/8_canteiro.md.
 import Dexie, { type Table } from 'dexie'
-import { limparItens, type ItemCanteiro } from './logica'
+import { VERSAO_DOS_ITENS, limparItens, migrarItens, type ItemCanteiro } from './logica'
 
 /** Folha que toda obra tem, mesmo sem pavimento cadastrado. */
 export const FOLHA_GERAL = 'geral'
@@ -27,6 +27,8 @@ export interface MapaGuardado {
   fundo: string
   itens: ItemCanteiro[]
   atualizadoEm: string
+  /** formato dos itens (VERSAO_DOS_ITENS); registro de 26 e 27/11 não tem e é o 1 */
+  versao?: number
 }
 
 export interface MapaDaLista {
@@ -40,6 +42,19 @@ class BancoDoCanteiro extends Dexie {
   constructor() {
     super('sistema-obra-canteiro')
     this.version(1).stores({ mapas: 'chave, obraId' })
+    // 29/11/2026: setor com cor e altura, texto, seta, linha, travar. Os mapas já guardados passam para
+    // o formato novo uma vez, ao abrir; nada do que a pessoa desenhou se perde (teste em banco.test.ts).
+    this.version(2)
+      .stores({ mapas: 'chave, obraId' })
+      .upgrade((tx) =>
+        tx
+          .table('mapas')
+          .toCollection()
+          .modify((m: MapaGuardado) => {
+            m.itens = migrarItens(m.itens) as ItemCanteiro[]
+            m.versao = VERSAO_DOS_ITENS
+          }),
+      )
   }
 }
 
@@ -66,7 +81,7 @@ export async function guardarMapa(
   await db().transaction('rw', db().mapas, async () => {
     const antes = await db().mapas.get(chave)
     const nome = nomeDeMapaLimpo(dados.nome ?? '') || (antes ? nomeDe(antes) : nomeDe({ mapaId }))
-    await db().mapas.put({ chave, obraId, folhaId, mapaId, nome, fundo: dados.fundo, itens: dados.itens.map((i) => ({ ...i })), atualizadoEm: agora.toISOString() })
+    await db().mapas.put({ chave, obraId, folhaId, mapaId, nome, fundo: dados.fundo, itens: dados.itens.map((i) => ({ ...i })), atualizadoEm: agora.toISOString(), versao: VERSAO_DOS_ITENS })
   })
 }
 

@@ -20,7 +20,9 @@ import { TelaAgora } from './TelaAgora'
 import { TelaPessoa, TelaPessoas } from './TelaPessoas'
 import { TelaPranchaBase, type AlvoPrancha } from './TelaPranchaBase'
 import { FormDevolucaoLote, TelaAbas, type AbaProjetos } from './TelaAbas'
-import { abasLigadas } from '../chave_abas'
+import { abasLigadas, telaPermitida } from '../chave_abas'
+import { CADASTROS_LIGADOS } from '../tabelas'
+import { atualizarNomesProjetos } from '../cadastros'
 import { Mensagem } from './comum'
 import { avisoDoEnvio } from '../aviso_sync'
 import '../projetos.css'
@@ -40,7 +42,7 @@ export type TelaProjetos =
   | { nome: 'lista'; ids?: string[]; titulo?: string; pasta?: string[] }
   | { nome: 'prancha'; documentoId: string }
   | { nome: 'entregar-copia'; disciplina?: string; pavimento?: string; marcadas?: string[] }
-  | { nome: 'entregar'; documentoId: string; empresaId?: string; outras?: string[] }
+  | { nome: 'entregar'; documentoId: string; empresaId?: string; outras?: string[]; colaborador?: string; devolver?: string[] }
   | { nome: 'comprovante'; assinaturaId?: string; chave?: string }
   | { nome: 'entregas-lista'; busca?: string }
   | { nome: 'recolher'; documentoId: string; entregaId?: string }
@@ -94,6 +96,14 @@ export function ModuloProjetos({
     recarregar()
   }, [recarregar, estado.versaoDados])
 
+  // Cadastros (chave de teste): o nome de quem corrigiu vem de perfis, guardado no aparelho; sem internet, fica o guardado
+  useEffect(() => {
+    if (!CADASTROS_LIGADOS || estado.local) return
+    atualizarNomesProjetos().then((mudou) => {
+      if (mudou) recarregar()
+    })
+  }, [recarregar, estado.local])
+
   useEffect(() => {
     const aoVoltar = (e: PopStateEvent) => {
       if (e.state?.tela === 'projetos') {
@@ -131,21 +141,23 @@ export function ModuloProjetos({
   const avisoSync = avisoDoEnvio(estado)
 
   let conteudo
-  switch (tela.nome) {
+  // com a chave desligada, as telas do protótipo das abas não abrem (nem por um history.state antigo)
+  const vista = telaPermitida(tela) as TelaProjetos
+  switch (vista.nome) {
     case 'obra':
       conteudo = <TelaObra ctx={ctx} aoSair={aoSair} />
       break
     case 'painel':
-      conteudo = <TelaPainel ctx={ctx} aoSair={aoSair} importar={tela.importar} />
+      conteudo = <TelaPainel ctx={ctx} aoSair={aoSair} importar={vista.importar} />
       break
     case 'pranchas-base':
-      conteudo = <TelaPranchasBase ctx={ctx} aoSair={aoSair} filtroInicial={tela.filtro} />
+      conteudo = <TelaPranchasBase ctx={ctx} aoSair={aoSair} filtroInicial={vista.filtro} />
       break
     case 'entregas-lista':
-      conteudo = <TelaEntregas ctx={ctx} aoSair={aoSair} buscaInicial={tela.busca} />
+      conteudo = <TelaEntregas ctx={ctx} aoSair={aoSair} buscaInicial={vista.busca} />
       break
     case 'entregas-base':
-      conteudo = <TelaEntregasBase ctx={ctx} aoSair={aoSair} filtroInicial={tela.filtro} buscaInicial={tela.busca} />
+      conteudo = <TelaEntregasBase ctx={ctx} aoSair={aoSair} filtroInicial={vista.filtro} buscaInicial={vista.busca} />
       break
     case 'a-entregar':
       conteudo = <TelaAEntregar ctx={ctx} aoSair={aoSair} />
@@ -157,34 +169,34 @@ export function ModuloProjetos({
       conteudo = <TelaPessoas ctx={ctx} aoSair={aoSair} />
       break
     case 'pessoa':
-      conteudo = <TelaPessoa ctx={ctx} chave={tela.chave} />
+      conteudo = <TelaPessoa ctx={ctx} chave={vista.chave} />
       break
     case 'distribuicao':
       conteudo = <TelaDistribuicao ctx={ctx} aoSair={aoSair} />
       break
     case 'prancha-base':
-      conteudo = <TelaPranchaBase ctx={ctx} alvo={tela} />
+      conteudo = <TelaPranchaBase ctx={ctx} alvo={vista} />
       break
     case 'inicio':
       conteudo = <TelaInicio ctx={ctx} aoSair={voltar} />
       break
     case 'lista':
-      conteudo = <TelaLista ctx={ctx} ids={tela.ids} titulo={tela.titulo} pasta={tela.pasta} />
+      conteudo = <TelaLista ctx={ctx} ids={vista.ids} titulo={vista.titulo} pasta={vista.pasta} />
       break
     case 'prancha':
-      conteudo = <TelaPrancha ctx={ctx} documentoId={tela.documentoId} />
+      conteudo = <TelaPrancha ctx={ctx} documentoId={vista.documentoId} />
       break
     case 'entregar-copia':
-      conteudo = <TelaEntregarCopia ctx={ctx} disciplina={tela.disciplina} pavimento={tela.pavimento} marcadas={tela.marcadas} />
+      conteudo = <TelaEntregarCopia ctx={ctx} disciplina={vista.disciplina} pavimento={vista.pavimento} marcadas={vista.marcadas} />
       break
     case 'entregar':
-      conteudo = <FormEntrega ctx={ctx} documentoId={tela.documentoId} empresaId={tela.empresaId} outras={tela.outras} />
+      conteudo = <FormEntrega ctx={ctx} documentoId={vista.documentoId} empresaId={vista.empresaId} outras={vista.outras} colaborador={vista.colaborador} devolver={vista.devolver} />
       break
     case 'comprovante':
-      conteudo = <TelaComprovante ctx={ctx} assinaturaId={tela.assinaturaId} chave={tela.chave} />
+      conteudo = <TelaComprovante ctx={ctx} assinaturaId={vista.assinaturaId} chave={vista.chave} />
       break
     case 'recolher':
-      conteudo = <FormDevolucao ctx={ctx} documentoId={tela.documentoId} entregaId={tela.entregaId} />
+      conteudo = <FormDevolucao ctx={ctx} documentoId={vista.documentoId} entregaId={vista.entregaId} />
       break
     case 'empresas':
       conteudo = <TelaEmpresas ctx={ctx} />
@@ -193,10 +205,10 @@ export function ModuloProjetos({
       conteudo = <TelaAcoes ctx={ctx} />
       break
     case 'abas':
-      conteudo = <TelaAbas ctx={ctx} aoSair={aoSair} aba={tela.aba} grupo={tela.grupo} />
+      conteudo = <TelaAbas ctx={ctx} aoSair={aoSair} aba={vista.aba} grupo={vista.grupo} />
       break
     case 'retirar-lote':
-      conteudo = <FormDevolucaoLote ctx={ctx} entregas={tela.entregas} titulo={tela.titulo} />
+      conteudo = <FormDevolucaoLote ctx={ctx} entregas={vista.entregas} titulo={vista.titulo} />
       break
   }
   return (

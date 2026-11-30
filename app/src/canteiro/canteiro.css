@@ -69,6 +69,13 @@
   font: inherit;
   font-size: var(--fs-texto);
 }
+/* desfazer e refazer: só o desenho (cabem com PNG e PDF A4 numa fila em 375 px) */
+.ct-barra button.ct-icone {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
 .ct-barra button,
 .ct-mapas button {
   flex: 0 0 auto;
@@ -177,6 +184,9 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
+  /* nunca empurra a página de lado: se um dia não couber, corre só aqui dentro */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .ct-linha button {
   flex: 0 0 auto;
@@ -213,6 +223,15 @@
   color: var(--erro);
   border-color: var(--erro);
 }
+/* segundo toque do apagar: cheio de vermelho, para não ser confundido */
+.ct-linha button.ct-confirmar {
+  background: var(--erro);
+  color: var(--cor-primaria-texto);
+}
+.ct-linha button.ct-letra {
+  font-size: var(--fs-texto);
+  font-weight: 700;
+}
 /* botão da cor: a bolinha mostra a cor atual; cada toque passa para a seguinte */
 .ct-cor span {
   width: 24px;
@@ -237,6 +256,60 @@
   color: var(--discreto);
   font-size: var(--fs-texto);
   overflow-wrap: anywhere;
+}
+
+/* categorias: busca e abas numa fila (as abas correm de lado no celular) */
+.ct-cats {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+  min-width: 0;
+}
+.ct-busca {
+  flex: 0 0 6.5rem;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-max);
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px; /* 16 px: o Android não dá zoom sozinho ao focar */
+}
+.ct-abas {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ct-aba {
+  flex: 0 0 auto;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-max);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fs-texto);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ct-aba[aria-selected='true'] {
+  background: var(--cor-primaria);
+  color: var(--cor-primaria-texto);
+  border-color: var(--cor-primaria);
+  font-weight: 700;
+}
+.ct-sem-busca {
+  align-self: center;
+  padding: 0 0.5rem;
 }
 
 /* paleta: uma fila que corre de lado só dentro dela (a página não rola de lado) */
@@ -304,13 +377,16 @@
   .ct-linha-nome {
     flex: 1 1 auto;
   }
+  .ct-busca {
+    flex-basis: 9rem;
+  }
   .ct-paleta {
     flex-wrap: wrap;
     overflow-x: visible;
-    max-height: 262px;
+    max-height: 176px;
     overflow-y: auto;
   }
-  /* 9 por fila em 768 px: as 25 cabem em três filas, sem rolar */
+  /* 9 por fila em 768 px: as 11 da maior categoria cabem em duas filas, sem rolar */
   .ct-fig {
     width: 76px;
   }

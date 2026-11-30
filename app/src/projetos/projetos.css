@@ -1628,3 +1628,36 @@ main.tela.pj-ab-largo {
 .pj-cad-tabela .pj-selo {
   margin-left: 0.35rem;
 }
+
+/* troca (29/11/2026): as cópias velhas que voltam junto com a entrega */
+.pj-troca-velhas {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--atencao-borda);
+  border-radius: var(--raio);
+  background: var(--atencao-fundo);
+  color: var(--atencao-texto);
+}
+.pj-troca-velhas ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.pj-ab-so-retirar {
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  min-height: 0;
+  color: var(--discreto);
+  text-decoration: underline;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.pj-ab-ficha {
+  margin: 0.25rem 0 0.5rem;
+}
+/* cabeçalho da tabela não quebra no meio da palavra ("Que / m", visto no computador em 29/11) */
+.pj-cad-tabela th {
+  white-space: nowrap;
+}

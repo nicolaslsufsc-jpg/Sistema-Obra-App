@@ -21,6 +21,7 @@ import sessao_local  # noqa: E402
 
 EXEMPLO = AQUI / "exemplos" / "relatorio_autodoc_XPT.csv"
 OBRA_ID = "11111111-1111-1111-1111-111111111111"
+URL_TESTES = "https://tbscnqazrveiaoqgpgxs.supabase.co"  # servidor de testes (29/11)
 
 
 class SupabaseDeMentira:
@@ -93,7 +94,7 @@ class Fluxo(unittest.TestCase):
     def rodar(self, *extras):
         saida = io.StringIO()
         with redirect_stdout(saida):
-            codigo = importar_lista.main(["XPT", "--csv", str(self.csv), *extras])
+            codigo = importar_lista.main(["XPT", "--csv", str(self.csv), "--url", URL_TESTES, *extras])
         return codigo, saida.getvalue()
 
     def test_banco_vazio_grava_tudo_e_relata(self):

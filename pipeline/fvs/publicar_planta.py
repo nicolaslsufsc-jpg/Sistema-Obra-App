@@ -6,6 +6,10 @@ Uso (no PC, na raiz do repositório):
     py pipeline/fvs/publicar_planta.py pavimento.json --folha-unica                 (o pavimento inteiro numa planta só, sem trechos)
     py pipeline/fvs/publicar_planta.py pavimento.json --folha-unica --so-instalacoes   (só as plantas de hidro, sanitário, elétrico e SPDA)
 
+Servidor (29/11/2026): sem --url nem --oficial o script para. --url só aceita o servidor de testes (lista de
+permitidos, pipeline/destino_seguro.py). Para o servidor da obra: --oficial, que pede para digitar o endereço
+dele; numa rodada sem ninguém para digitar, --oficial --confirmo-oficial <host do servidor da obra>.
+
 pavimento.json (fica fora do repositório, junto das pranchas):
 {
   "obra": "EXE",
@@ -119,7 +123,9 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(AQUI.parent))
 sys.path.insert(0, str(AQUI.parent / "projetos"))
 
+import destino_seguro  # noqa: E402
 import pacote  # noqa: E402
+import detalhe_hidro  # noqa: E402
 import furos as mod_furos  # noqa: E402
 import partes  # noqa: E402
 import instalacoes as mod_inst  # noqa: E402
@@ -201,6 +207,12 @@ def ler_config(caminho: pathlib.Path) -> dict:
                     raise ErroPublicacao(f"ambientes: projeto {i + 1} ({pj.get('titulo') or 'sem título'}) sem prancha nenhuma (confira \"pranchas\")")
                 projetos.append(pj)
             amb["projetos"] = projetos
+        if amb.get("detalhes_hidro"):
+            dh = dict(amb["detalhes_hidro"]) if isinstance(amb["detalhes_hidro"], dict) else {}
+            dh["pranchas"] = arquivos(dh.get("pranchas"))
+            if not dh["pranchas"] or not all(pathlib.Path(x).exists() for x in dh["pranchas"]):
+                raise ErroPublicacao("ambientes: \"detalhes_hidro\" sem prancha nenhuma ou com arquivo que não existe (confira \"pranchas\")")
+            amb["detalhes_hidro"] = dh
         if amb.get("vedacao"):
             ved = dict(amb["vedacao"]) if isinstance(amb["vedacao"], dict) else {}
             if ved.get("prancha"):
@@ -485,7 +497,12 @@ def montar_trecho(forma: dict, detalhes: dict, ids: dict[tuple[str, str], str], 
             for dp in detalhes["A_projetos"][p["nome"]]:
                 reg["projetos"].append(dp["chave"])
                 dets.setdefault(dp["chave"], {"titulo": dp["titulo"], "prancha": dp["prancha"], "img": dp["img"], "aco": None,
-                                              **({"fichas": dp["fichas"]} if dp.get("fichas") else {})})
+                                              **{k: dp[k] for k in ("fichas", "tamanho", "pontos") if dp.get(k)}})
+            # detalhe hidrossanitário: o desenho é um só para os cômodos iguais; o registro de cada ponto é deste cômodo
+            pd = detalhe_hidro.pontos_do_ambiente(cabecalho.get("obra") or "", cabecalho.get("pavimento") or "", p["nome"],
+                                                  detalhes["A_projetos"][p["nome"]])
+            if pd:
+                reg["pontos_detalhe"] = pd
         if d:
             reg["detalhe"] = d["chave"]
             if d.get("situacao") == "nasce":
@@ -1045,6 +1062,12 @@ def ler_pranchas(cfg: dict) -> tuple[dict, list[dict]]:
             print(f"  {pj['titulo']}: {pj['com_recorte']} ambientes com recorte ({pj['recortes']} recortes de {pj['pranchas']} pranchas, {pj['kb']} KB)"
                   + (f"; {len(pj['sem_recorte'])} sem (lista no relatorio.json)" if pj["sem_recorte"] else "")
                   + (f"; não casaram: {', '.join(pj['nao_casaram'])}" if pj["nao_casaram"] else ""))
+        if r.get("detalhes_hidro"):
+            dh = r["detalhes_hidro"]
+            print(f"  detalhe hidrossanitário: {dh['ambientes_com_detalhe']} ambientes com detalhe ({dh['recortes']} recortes de "
+                  f"{dh['pranchas']} pranchas, {dh['kb']} KB)"
+                  + (f"; {len(dh['pendencias'])} cômodos a ligar à mão (lista no relatorio.json)" if dh["pendencias"] else "")
+                  + (f"; {dh['outro_pavimento']} vistas de outro pavimento" if dh["outro_pavimento"] else ""))
         detalhes.setdefault("A", {}).update(lida.pop("detalhes_a", None) or {})
         detalhes.setdefault("A_projetos", {}).update(lida.pop("projetos_a", None) or {})
         formas.append(lida)
@@ -1399,6 +1422,8 @@ def publicar_lidas(cfg: dict, detalhes: dict, formas: list[dict], args) -> list[
 
     import sessao_local
 
+    if not getattr(args, 'destino_conferido', False):
+        args.url = destino_seguro.escolher_destino(args)
     sb = Supabase(args.url, args.chave)
     entrar(sb, args.email)
     srv = Servidor(sb, sessao_local.dispositivo_id())
@@ -1505,14 +1530,16 @@ def main(argv: list[str] | None = None) -> int:
     grupo_so.add_argument("--so-instalacoes", action="store_true",
                           help="publica só as plantas de instalações (todas as disciplinas de \"instalacoes\"), lendo as pranchas uma vez")
     ap.add_argument("--email")
-    ap.add_argument("--url", default=URL_PADRAO)
+    destino_seguro.acrescentar_opcoes(ap)  # --url, --oficial, --confirmo-oficial (29/11)
     ap.add_argument("--chave", default=CHAVE_PADRAO)
     args = ap.parse_args(argv)
     try:
+        if not args.so_gerar:  # confere o destino (e pede a confirmação do oficial) antes de ler as pranchas
+            args.url, args.destino_conferido = destino_seguro.escolher_destino(args), True
         cfg = ler_config(pathlib.Path(args.config))
         cfg["folha_unica"] = cfg["folha_unica"] or args.folha_unica
         rels = publicar(cfg, args)
-    except (ErroPublicacao, ErroExportacao, pacote.ErroPacote) as e:
+    except (ErroPublicacao, ErroExportacao, pacote.ErroPacote, destino_seguro.DestinoRecusado) as e:
         print(f"PROBLEMA: {e}")
         return 1
     print("\nResumo:")

@@ -146,6 +146,7 @@ import type { AbaDosAmbientes } from '../opcoes_ambientes'
 import { ambientesSemTipo, fichaValeNoLocal } from '../comodos'
 import { avisoDaUnidadeAnterior, itensCDoLocal, NOME_DA_UNIDADE, observacoesDoLocal, outrosDoGrupo, unidadeDeGrupo, type LocalDoGrupo } from '../unidade'
 import { pecasNasAreas as pecasDentroDasAreas } from '../ligacoes'
+import { contarMarcas, ESTILO_DA_MARCA, MARCACAO_PONTUAL_NOVA, marcaPeloResultado, NOME_DA_MARCA, raioDaBolinha, zoomDoToqueNoGrupo, type MarcaPontual } from '../marcacao_pontual'
 import { esquadriasPorUnidade, pontosPorMetroDasEsquadrias, posicoesDasEsquadrias, zoomDasEsquadrias } from '../esquadrias_longe'
 
 const COR: Record<Situacao, [string, number]> = {
@@ -834,6 +835,30 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
     return s
   }
 
+  /** O resultado do registro mais novo (para a marca do ponto, do furo e da esquadria: C, NC, NA ou nada). */
+  const ultimoResultado = (evs: readonly EventoFvs[]): Resultado | null => {
+    let u: EventoFvs | undefined
+    for (const e of evs) if (!u || maisNovo(e, u)) u = e
+    return u?.resultado ?? null
+  }
+  /** Marcação pontual (30/11): a marca do furo ou da esquadria pela situação e, no OK, se o último foi NA. */
+  const marcaDoFilho = (id: string, s: Situacao): MarcaPontual | null =>
+    s === 'reprovado' ? 'NC' : s === 'liberado' ? (ultimoResultado(eventosDe(id)) === 'NA' ? 'NA' : 'C') : s === 'nada' ? 'nada' : null
+
+  /** A legenda da marcação pontual (30/11): quantos pontos, furos ou esquadrias em cada marca, na aba aberta. */
+  const marcasNaLegenda = ((): Record<MarcaPontual, number> | null => {
+    if (!MARCACAO_PONTUAL_NOVA || !manifest || porItemAtivo) return null
+    if (tipo === 'I') return contarMarcas(Object.keys(pontosVisiveis ?? {}).filter((id) => fichasDosPontos.has(id)).map((id) => marcaPeloResultado(ultimoResultado(eventosDe(id)))))
+    if (tipo !== 'F' && tipo !== 'E') return null
+    const marcas: MarcaPontual[] = []
+    for (const [id, e] of elementos) {
+      if (e.tipo !== tipo || deOutraPlanta(e) || (e.tipo === 'F' && furoDeLajeEscondido(e))) continue
+      const m = marcaDoFilho(id, situacao(id, e))
+      if (m) marcas.push(m)
+    }
+    return contarMarcas(marcas)
+  })()
+
   // ------------------------------------------------------------------ modo "Por item" (18/11)
   /** Os itens da ficha da aba (pilar, viga ou o serviço escolhido nos ambientes), sem os automáticos. */
   const itensDoTipo = TIPOS_POR_ITEM.includes(tipo) ? itensParaEscolher(fichaTipo) : []
@@ -1321,6 +1346,19 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
         // aproxima até caberem os furos da área, e no mínimo até o zoom em que eles aparecem; se não
         // cabem todos, para no furo mais perto do centro deles (o centro pode cair num vão sem furo)
         const zCabe = mapaDoEfeito.getBoundsZoom(b)
+        // marcação pontual (30/11, pedido do Nicolas): enquadra o grupo inteiro; já enquadrado, aproxima um passo
+        if (MARCACAO_PONTUAL_NOVA) {
+          const t = zoomDoToqueNoGrupo(mapaDoEfeito.getZoom(), zCabe, mapaDoEfeito.getMaxZoom())
+          if (t.enquadra) return mapaDoEfeito.flyToBounds(b, { maxZoom: t.z, duration: 0.5 })
+          if (tipo === 'I' && pontosVisiveis) {
+            const esc = manifest?.escala ?? 50
+            const dentro = Object.fromEntries(g.ids.filter((id) => pontosVisiveis[id]).map((id) => [id, pontosVisiveis[id]]))
+            const sub = pontosPorQuadrado(dentro, esc, multiploDoQuadrado(t.z, esc))
+            const maior = sub.reduce<(typeof sub)[number] | undefined>((a, x) => (!a || x.ids.length > a.ids.length ? x : a), undefined)
+            if (maior) return mapaDoEfeito.flyTo(ll(maior.centro), t.z, { duration: 0.5 })
+          }
+          return mapaDoEfeito.flyTo(b.getCenter(), t.z, { duration: 0.5 })
+        }
         // pontos (23/11): no máximo 2 zooms por toque, para não perder onde está; o número se divide e se toca de novo
         const zMax = tipo === 'I' ? Math.max(mapaDoEfeito.getZoom() + 2, zCabe) : Infinity
         const z = Math.min(Math.max(zCabe, Math.min(zPerto, zMax)), mapaDoEfeito.getMaxZoom())
@@ -1393,7 +1431,8 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
     if (!g) return
     for (const [id, l] of marcasDePonto.current) {
       // longe, com muitos pontos, ficam só os números (23/11)
-      const vis = !pontosLonge && (!pontosVisiveis || id in pontosVisiveis)
+      // marcação pontual (30/11): a bolinha fica também de longe (menor e sem toque; o toque vai ao número)
+      const vis = (MARCACAO_PONTUAL_NOVA || !pontosLonge) && (!pontosVisiveis || id in pontosVisiveis)
       if (vis && !g.hasLayer(l)) l.addTo(g)
       else if (!vis && g.hasLayer(l)) g.removeLayer(l)
     }
@@ -1441,20 +1480,30 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
         // Esquadria (20/11, testador em 375 px): só na aba Esquadrias e só de perto (longe, o número do apartamento).
         const escondido =
           sel !== id &&
-          (e.tipo === 'F' ? tipo !== 'F' || furoDeLajeEscondido(e) || deOutraPlanta(e) || !furosPerto : e.tipo === 'E' && (tipo !== 'E' || !esquadriasPerto))
+          (e.tipo === 'F'
+            ? tipo !== 'F' || furoDeLajeEscondido(e) || deOutraPlanta(e) || (!furosPerto && !MARCACAO_PONTUAL_NOVA)
+            : e.tipo === 'E' && (tipo !== 'E' || (!esquadriasPerto && !MARCACAO_PONTUAL_NOVA)))
+        // marcação pontual (30/11): de longe a bolinha aparece, mas o toque fica no número do grupo
+        const perto = e.tipo === 'F' ? furosPerto : esquadriasPerto
         // furo de laje sem ficha que o marque: apagado (o toque diz por quê); fora de área ele marca (21/11)
         // esquadria em que o item escolhido não vale (só janela, só PCF...): apagada, como o furo sem ficha
         const vivo = ativo && !(ehFuroDeLaje(e) && !furacaoDe(id)) && !(e.tipo === 'E' && itemEsq && !esquadriaValeNoItem(itemEsq, e.esquadria))
         const fo = escondido ? 0 : vivo ? 0.95 : 0.25
         const op = escondido ? 0 : vivo ? 1 : 0.35
         const w = sel === id ? 4 : 2
-        const tocavel = ativo && !escondido
-        const chaveFuro = `${color}|${fill}|${fo}|${op}|${w}`
+        const tocavel = ativo && !escondido && (!MARCACAO_PONTUAL_NOVA || perto || sel === id)
+        const marca = MARCACAO_PONTUAL_NOVA && doItem === undefined ? marcaDoFilho(id, s) : null
+        const est = marca ? ESTILO_DA_MARCA[marca] : null
+        const raio = MARCACAO_PONTUAL_NOVA ? raioDaBolinha(RAIO_FURO_PX, perto || sel === id) : RAIO_FURO_PX
+        const chaveFuro = `${color}|${fill}|${fo}|${op}|${w}|${marca}|${raio}`
         for (const l of camadas.current.get(id) ?? []) {
           ;(l.options as { interactive?: boolean }).interactive = tocavel
           if (estilos.current.get(l) === chaveFuro) continue
           estilos.current.set(l, chaveFuro)
-          l.setStyle({ color: sel === id ? '#111' : cor, fillColor: fill, fillOpacity: fo, opacity: op, weight: w })
+          if (est)
+            l.setStyle({ color: sel === id ? '#111' : est.cor, fillColor: est.miolo, fillOpacity: escondido ? 0 : vivo ? est.opacidade : 0.25, opacity: op, weight: sel === id ? 4 : est.peso })
+          else l.setStyle({ color: sel === id ? '#111' : cor, fillColor: fill, fillOpacity: fo, opacity: op, weight: w })
+          if (l instanceof L.CircleMarker) l.setRadius(raio)
         }
         const alvo = alvosDosFuros.current.get(id)
         if (alvo) (alvo.options as { interactive?: boolean }).interactive = tocavel
@@ -1526,6 +1575,21 @@ export function TelaPlanta({ ctx, plantaId, pecaInicial, fichaCampoInicial, item
         const cor = COR_BARRA[s === 'liberado' || s === 'reprovado' ? s : 'nada']
         const linha = !(l instanceof L.CircleMarker)
         const w = linha ? (s === 'reprovado' ? 5 : 3) : 2.5
+        if (MARCACAO_PONTUAL_NOVA) {
+          // marcação pontual (30/11): C, NC, NA e sem marcação, cada um com a sua marca; de longe, bolinha menor
+          const marca: MarcaPontual = ncDaBarra?.id === id ? 'NC' : marcaPeloResultado(ultimoResultado(eventosDe(id)))
+          const est = ESTILO_DA_MARCA[marca]
+          const raio = raioDaBolinha(7, !pontosLonge)
+          const chave = `n|${marca}|${raio}`
+          if (estilos.current.get(l) === chave) continue
+          estilos.current.set(l, chave)
+          if (linha) l.setStyle({ color: marca === 'nada' ? COR_BARRA.nada : est.miolo, weight: marca === 'NC' ? 5 : 3, dashArray: marca === 'NA' ? '6 4' : undefined })
+          else {
+            l.setStyle({ color: est.cor, fillColor: est.miolo, fillOpacity: est.opacidade, weight: est.peso })
+            ;(l as L.CircleMarker).setRadius(raio)
+          }
+          continue
+        }
         const chave = `${cor}|${w}`
         if (estilos.current.get(l) === chave) continue
         estilos.current.set(l, chave)
@@ -3222,7 +3286,14 @@ O nome dado fica guardado no histórico.`)) return
           </p>
         )}
         <div class={`fv-legenda${verLegenda && !pecaSel ? ' aberta' : ''}`} data-testid="fvs-legenda">
-          {(tipo === 'B' || tipo === 'I') &&
+          {marcasNaLegenda &&
+            (['nada', 'C', 'NC', 'NA'] as const).map((k) => (
+              <span key={`m:${k}`} data-testid="fvs-legenda-marca" data-marca={k}>
+                <i class="fv-marca" style={{ borderColor: ESTILO_DA_MARCA[k].cor, background: ESTILO_DA_MARCA[k].miolo, borderWidth: `${ESTILO_DA_MARCA[k].peso}px` }} />
+                {NOME_DA_MARCA[k]} ({marcasNaLegenda[k]})
+              </span>
+            ))}
+          {(tipo === 'B' || (tipo === 'I' && !marcasNaLegenda)) &&
             (['nada', 'liberado', 'reprovado'] as const).map((s) => (
               <span key={`b:${s}`}>
                 <i style={{ borderColor: COR_BARRA[s], background: COR_BARRA[s] }} />
@@ -3238,7 +3309,7 @@ O nome dado fica guardado no histórico.`)) return
                 {texto}
               </span>
             ))}
-          {tipo !== 'B' && tipo !== 'I' && !porItemAtivo && (['nada', 'andamento', 'concretagem', 'liberado', 'reprovado'] as Situacao[]).filter((s) => s !== 'concretagem' || tipo !== 'A').map((s) => (
+          {tipo !== 'B' && tipo !== 'I' && !porItemAtivo && !marcasNaLegenda && (['nada', 'andamento', 'concretagem', 'liberado', 'reprovado'] as Situacao[]).filter((s) => s !== 'concretagem' || tipo !== 'A').map((s) => (
             <span key={s}>
               <i style={{ borderColor: COR[s][0], background: COR[s][0] + '55' }} />
               {ROTULO_SITUACAO[s]}

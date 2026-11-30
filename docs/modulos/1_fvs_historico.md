@@ -5,6 +5,10 @@ Arquivos da FVS: [regras](1_fvs.md) (o que o app faz hoje) · [status](1_fvs_sta
 Só consulta: o que vale hoje está em [1_fvs.md](1_fvs.md). Os trechos estão como foram escritos na data.
 
 
+## 30/11/2026 (noite): marcação de itens pontuais na planta (pedido do Nicolas, pelo Professor)
+
+- Branch `fvs/marcacao-pontual-30-11` (da `trabalho` `9b29e60`), atrás da chave de teste: o número do grupo enquadra o grupo inteiro; marcas diferentes para OK, errado, NA e sem marcação, com a contagem na legenda; bolinhas sempre na planta, de tamanho fixo na tela. Regra em [1_fvs.md](1_fvs.md). Conta em `marcacao_pontual.ts` (teste de unidade) e teste de tela `fvs_marcacao_pontual.e2e` (375 e tablet, chave ligada e desligada). Prints antes/depois em `03_Sistema_Obra_Gestao/Frontend/marcacao_pontual_2026-11-30`.
+
 ## 30/11/2026: detalhe hidrossanitário do cômodo (respostas do Nicolas, pelo Professor)
 
 - **Depois (30/11 manhã, pedido do Professor):** o voltar do Android fecha só o detalhe (camada "sobre" do `usarCamadas`; a imagem ampliada por cima dele sai primeiro), e o painel do cômodo fica aberto. Com a caixa do errado aberta o ponto fica "em edição" e sai da conta do topo até o Confirmar; o Cancelar volta ao OK de antes. Teste de tela novo (voltar) e o de 375 px conferindo o "em edição" e o Cancelar; teste de unidade da conta.

@@ -168,6 +168,11 @@ suite('Detalhe hidrossanitário do cômodo (bancada, Chrome)', () => {
     // 3º toque: tira a verificação
     await rg.click()
     await p.waitForFunction(() => document.querySelector('[data-ponto="H-RG-834-197"]')?.getAttribute('data-sit') === 'nada')
+    // a tela mostra o toque na hora; o registro grava depois (no CI lento, o 4º ainda não estava lá)
+    await p.waitForFunction(`(async () => {
+      const { sincronizador } = await import('/src/nucleo/servicos.ts')
+      return (await sincronizador.linhas('fvs_eventos', '${OBRA}')).filter((e) => e.barra_id).length >= 4
+    })()`)
     const regs = await registrosDosPontos(p)
     expect(regs.map((r) => [r.barra_id === wc2.pontos_detalhe['H-RG-834-197'] ? 'RG' : 'LV', r.resultado, r.observacao])).toEqual([
       ['LV', 'C', null],
